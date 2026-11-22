@@ -3,7 +3,7 @@
 // throwaway trees, and dependency-cruiser.config.cjs validated by really cruising a fixture tree with the repo's own
 // dependency-cruiser — an invalid config would otherwise surface only in a full kit-gate combo run.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -153,6 +153,18 @@ describe('dependency-cruiser.config.cjs', () => {
     expect(r.status).not.toBe(0)
     for (const name of ['pure-zone-io', 'pure-zone-framework', 'client-not-server', 'no-circular']) expect(r.stdout, name).toMatch(new RegExp(`error ${name}`))
     expect(r.stdout).toMatch(/pure-logic zone/) // remediation, not just the rule name
+  })
+
+  it('the container presets\' stable-path symlinks (api -> . / web -> . at the root) are not followed — the walk must not ELOOP', () => {
+    const cwd = pkg({
+      'tsconfig.json': JSON.stringify({ compilerOptions: { baseUrl: '.' }, include: ['src/**/*.ts'] }),
+      'src/entry.ts': 'export const e = 1\n',
+    })
+    symlinkSync('.', join(cwd, 'web'))
+    symlinkSync('.', join(cwd, 'api'))
+    const r = runCruise(cwd)
+    expect(r.status).toBe(0)
+    expect(r.stderr + r.stdout).not.toMatch(/ELOOP/)
   })
 
   it('the baseline grandfathers known violations and still fails on a new one', () => {

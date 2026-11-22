@@ -95,7 +95,13 @@ module.exports = {
   ],
   options: {
     parser,
-    doNotFollow: { path: 'node_modules' },
+    // node_modules is never descended into; the deploy presets' stable-path symlinks (container:
+    // `api -> .` / `web -> .` at the package root) are self-referential — exclude alone cannot
+    // stop them, the directory walk itself must not follow (ELOOP). Real source never sits in a
+    // root-level api/ or web/ of a single-part package (the api kind uses src/, the ui kind app/;
+    // fullstack gates run per part, so its real api/ dir is never cruised from the root). A
+    // future preset symlinking another root name must extend this list.
+    doNotFollow: { path: 'node_modules|^(api|web)$' },
     exclude: { path: '(^|/)(\\.git|\\.nuxt|\\.output|\\.data|dist|coverage|test-results|playwright-report|node_modules)(/|$)' },
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions: { extensions: ['.ts', '.tsx', '.mts', '.cts', '.vue', '.mjs', '.js', '.cjs', '.json'] },
