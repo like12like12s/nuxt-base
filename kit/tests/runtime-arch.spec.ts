@@ -125,6 +125,19 @@ describe('dependency-cruiser.config.cjs', () => {
     expect(r.status).toBe(0)
   })
 
+  it('client-not-server also fires on an UNRESOLVED `~` import — Nuxt generates paths without baseUrl, so depcruise keeps the raw specifier; the rule is anchored to survive that', () => {
+    // no tsconfig paths at all (plain tsconfig): the alias stays 'unknown', the raw specifier still contains /server/
+    const cwd = pkg({
+      'tsconfig.json': JSON.stringify({ compilerOptions: { baseUrl: '.' }, include: ['src/**/*.ts', 'src/**/*.vue'] }),
+      // a .ts file beside it: with the tsc parser a tsconfig matching no TS inputs is itself an error (TS18003)
+      'src/app/entry.ts': 'export const e = 1\n',
+      'src/app/pages/aliased.vue': '<script setup lang="ts">\nimport { apiTarget } from \'~/server/utils/api-target\'\nconst t = apiTarget\n</script>\n<template><div>{{ t }}</div></template>\n',
+    })
+    const r = runCruise(cwd)
+    expect(r.status).not.toBe(0)
+    expect(r.stdout).toMatch(/client-not-server: src\/app\/pages\/aliased\.vue/)
+  })
+
   it('forbidden imports fail with remediation text: zone fs, zone framework, client→server value import, cycle', () => {
     const cwd = pkg({
       'tsconfig.json': JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '~/*': ['src/*'] } } }),

@@ -602,6 +602,8 @@ Two locked files from the base module run inside every part's `gate`, before typ
     parser it is erased in .ts and .vue alike).
   - **no import cycles**.
   Nuxt auto-imports create no import statement, so they are invisible to dependency-cruiser — the rules police
-  explicit imports only. The config picks the tsc parser when the package's typescript is <7 or >=7.1 and falls back
+  explicit imports only. Nuxt's generated .nuxt/tsconfig.json maps `~` without baseUrl, so alias specifiers stay
+  unresolved too — a false-negative-only limitation the rules are anchored against (a `~/server/x` import still trips
+  client-not-server through the raw specifier; only alias-only import cycles are invisible). The config picks the tsc parser when the package's typescript is <7 or >=7.1 and falls back
   to swc (`@swc/core`, an api-kind devDependency) for typescript 7.0, which has no transpiler API dependency-cruiser
   can use — without the fallback the api kind's .ts files would silently drop out of the graph.

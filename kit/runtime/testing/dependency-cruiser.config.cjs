@@ -18,9 +18,11 @@
 //     client-not-server exemption works; a VALUE import from server/ still trips the rule.
 //   - typescript 7.0 (the api kind) has no transpiler API dependency-cruiser can use; the probe below switches that
 //     case to swc. Without it the api kind's .ts files silently drop out of the graph entirely.
-//   - aliases (~) resolve through the package tsconfig, including one level of `extends` (the ui kind's tsconfig
-//     extends .nuxt/tsconfig.json). `#app` / `#imports` stay unresolved ('unknown') — rules anchored to real paths
-//     don't trip on them.
+//   - Nuxt's generated .nuxt/tsconfig.json maps `~` -> ../app WITHOUT baseUrl, so depcruise leaves `~` specifiers
+//     UNRESOLVED. That is a false-negative-only limitation, and the rules are anchored to survive it: a `~/server/x`
+//     import still trips client-not-server through the raw specifier (it contains /server/), zone rules match the
+//     file's own path, and bare specifiers (node:fs, vue) resolve as-is. Only an alias-only import CYCLE is
+//     invisible. `#app` / `#imports` are unresolved for the same reason.
 //
 // Baseline (app-owned, commit it): `depcruise . --config tests/kit/dependency-cruiser.config.cjs --ignore-known
 // tests/kit/depcruise-baseline.json` fails only on violations not in the baseline; refresh with
