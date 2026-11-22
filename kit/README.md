@@ -587,23 +587,29 @@ Never move or re-use a tag. A wrong release is fixed by the next patch version.
 
 Two locked files from the base module run inside every part's `gate`, before typecheck:
 
-- `tests/kit/size-check.mjs` — a NEW source file (.ts/.vue, under src/app/server/shared/lib) over 500 lines fails the
-  gate; a file already over the limit when the baseline was recorded may exist, but growing it prints a warning (exit
-  0 — existing debt is never refactored backwards, it is just not allowed to compound silently). Tests, `*.spec.ts`
-  and `*.d.ts` are exempt. `--write-baseline` re-records current sizes (adopt once, or after shrinking so it tightens).
+- `tests/kit/size-check.mjs` — a NEW source file (.ts/.tsx/.vue/.js/.mjs/.cjs under src/app/server/shared/lib, or the
+  dirs passed as arguments) over 500 lines fails the gate; a file already over the limit when the baseline was
+  recorded may exist, but growing it prints a warning (exit 0 — existing debt is never refactored backwards, it is
+  just not allowed to compound silently). Tests (`tests/`, `*.spec.*`, `*.test.*`) and `*.d.ts` are exempt.
+  `--write-baseline` re-records current sizes (adopt once, or after shrinking so it tightens). Python is not covered
+  (no kit kind ships it).
 - `tests/kit/dependency-cruiser.config.cjs` + `depcruise . --ignore-known tests/kit/depcruise-baseline.json` — import
-  rules with a known-violations baseline: existing debt passes, a NEW violation fails, fixed violations go stale by
-  themselves (shrink the baseline with `--baseline --baseline-mode shrink-only` after fixing some). Every rule's
-  error prints its own remediation. Rules:
-  - **pure-logic zones** — UI: `shared/utils/` (pure functions importable from app and server alike), API:
-    `src/resources/<name>/<name>.rules.ts`. No fs/child_process/network modules, no frameworks (vue, nuxt, hono…),
-    no db clients; zod is allowed. Pure calculation/parsing/validation lives here, unit-tested as a function.
-  - **client ≠ server** — files under `app/` never import from `server/` (`import type` is exempt; with the tsc
-    parser it is erased in .ts and .vue alike).
+  rules with a known-violations baseline: existing debt passes, a NEW violation fails, fixed violations are reported
+  stale. Record/shrink it with the file name the gate reads — `--baseline tests/kit/depcruise-baseline.json`
+  (`--baseline-mode shrink-only` after fixing some); a bare `--baseline` writes a different default file. Every rule's
+  error prints its own remediation. Rules (paths relative to the part's root):
+  - **pure-logic zones** — UI: `shared/utils/**` (pure functions importable from app and server alike), API:
+    `src/resources/<name>/<name>.rules.ts`. No fs/child_process/network modules, no frameworks or db clients (vue,
+    nuxt, h3, hono, kysely… — matched both as resolved `node_modules/<pkg>/` paths and as bare specifiers, whatever
+    the dependency type), no local `server/` code or `*.repo.ts` (I/O one hop away); zod is allowed. Pure
+    calculation/parsing/validation lives here, unit-tested as a function. Only direct imports are checked.
+  - **client ≠ server** — files under `app/` never import from the part's `server/` (also as raw `~~/server/…` /
+    `#server`; `import type` is exempt — with the tsc parser it is erased in .ts and .vue alike). A
+    `components/server/` folder is not "server".
   - **no import cycles**.
-  Nuxt auto-imports create no import statement, so they are invisible to dependency-cruiser — the rules police
-  explicit imports only. Nuxt's generated .nuxt/tsconfig.json maps `~` without baseUrl, so alias specifiers stay
-  unresolved too — a false-negative-only limitation the rules are anchored against (a `~/server/x` import still trips
-  client-not-server through the raw specifier; only alias-only import cycles are invisible). The config picks the tsc parser when the package's typescript is <7 or >=7.1 and falls back
-  to swc (`@swc/core`, an api-kind devDependency) for typescript 7.0, which has no transpiler API dependency-cruiser
-  can use — without the fallback the api kind's .ts files would silently drop out of the graph.
+  Nuxt auto-imports create no import statement, so they are invisible — the rules police explicit imports only.
+  Nuxt's generated .nuxt/tsconfig.json maps `~`/`~~` without baseUrl; when depcruise leaves such a specifier
+  unresolved, the rules still match it raw (only an alias-only import cycle stays invisible). The config picks the
+  tsc parser when the package's typescript is <7 or >=7.1 and swc (`@swc/core`, an api-kind devDependency) for
+  typescript 7.0, which has no transpiler API dependency-cruiser can use; with neither available the config throws
+  with the fix, because depcruise alone would only warn and pass on a graph with every .ts file dropped.
