@@ -25,7 +25,8 @@ GET /openapi.json    the contract (same content as the committed openapi.json)
   many in one call -> `{ data: [...], meta: { limit, offset, total } }`. One object -> `{ data: {...} }`.
 - New resource: `scaffold add resource <name>` (playbook-add-resource.md) — schema -> repo -> routes -> migration ->
   tests, registered in `src/app.ts`; then `npm run contract` — `tests/contract.spec.ts` fails while `openapi.json`
-  and the code disagree.
+  and the code disagree. Pure rules (calculation / parsing / validation that reads nothing) go in
+  `src/resources/<name>/<name>.rules.ts` — the pure-logic zone the gate polices; rules that read the DB stay in the repo.
 <!-- @kit:if sample -->
 - `src/resources/items/` is the example resource (with its migration `0002_items`, seed rows, tests and the `editor`
   role). A project that does not want it is created with `--no-sample`; to remove it later, delete those files, its

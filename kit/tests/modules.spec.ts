@@ -76,6 +76,8 @@ describe('kind api --with api,db', () => {
       ...['app', 'build-info', 'context', 'env', 'errors', 'health', 'kit-version', 'log', 'pagination', 'shutdown'].map((f) => `src/kit/api/${f}.ts`),
       ...['checks', 'cli', 'clock', 'connect', 'migrate', 'mysql', 'repo', 'resilient', 'schema', 'sqlite'].map((f) => `src/kit/db/${f}.ts`),
       ...['client', 'factory', 'test-db'].map((f) => `src/kit/testing/${f}.ts`),
+      'tests/kit/dependency-cruiser.config.cjs',
+      'tests/kit/size-check.mjs',
     ])
     const kitFiles = snapshot(join(__dirname, '..', 'runtime'))
     const app = snapshot(dir)
@@ -95,7 +97,7 @@ describe('kind api --with api,db', () => {
       'db:seed': 'tsx --env-file-if-exists=.env src/db/cli.ts seed',
       'db:check': 'tsx --env-file-if-exists=.env src/db/cli.ts check',
       lint: 'oxlint --deny-warnings',
-      gate: 'npm run typecheck && npm run lint && npm run test',
+      gate: 'node tests/kit/size-check.mjs && depcruise . --config tests/kit/dependency-cruiser.config.cjs --ignore-known tests/kit/depcruise-baseline.json --output-type err-long && npm run typecheck && npm run lint && npm run test',
     })
     expect(JSON.stringify(pkg)).not.toMatch(/better-sqlite3|prisma|drizzle/) // SQLite = node:sqlite, nothing to compile
   })
@@ -262,7 +264,7 @@ describe('fullstack --with api,db', () => {
     expect(r.json.backup).toEqual([{ id: 'demo-app-db', service: 'demo-app-api', engine: 'sqlite', envKey: 'DATABASE_URL', path: 'api/data/demo-app.db' }])
     expect(r.json.locked).toContain('api/src/kit/testing/test-db.ts')
     expect(r.json.locked).toContain('ui/tests/kit/e2e.ts')
-    expect(r.json.locked.filter((p: string) => p.startsWith('ui/'))).toEqual(['ui/app/utils/api-error.ts', 'ui/scripts/lib/heavy-run-global-setup.mjs', 'ui/tests/kit/e2e.ts', 'ui/tests/kit/tiers-check.mjs'])
+    expect(r.json.locked.filter((p: string) => p.startsWith('ui/'))).toEqual(['ui/app/utils/api-error.ts', 'ui/scripts/lib/heavy-run-global-setup.mjs', 'ui/tests/kit/dependency-cruiser.config.cjs', 'ui/tests/kit/e2e.ts', 'ui/tests/kit/size-check.mjs', 'ui/tests/kit/tiers-check.mjs'])
   })
 })
 
@@ -275,16 +277,17 @@ describe('testkit on its own', () => {
 
   it('kind nuxt-app: the playwright helpers', () => {
     const { dir, r } = scaffold(['--kind', 'nuxt-app', '--with', 'testkit'])
-    expect(r.json.locked).toEqual(['scripts/gate-ci.mjs', 'scripts/lib/heavy-run-global-setup.mjs', 'tests/kit/e2e.ts', 'tests/kit/tiers-check.mjs'])
+    expect(r.json.locked).toEqual(['scripts/gate-ci.mjs', 'scripts/lib/heavy-run-global-setup.mjs', 'tests/kit/dependency-cruiser.config.cjs', 'tests/kit/e2e.ts', 'tests/kit/size-check.mjs', 'tests/kit/tiers-check.mjs'])
     expect(read(dir, 'tests/kit/e2e.ts')).toContain('export async function stubApi')
     expect(read(dir, '.memory/docs/guides/usage.md')).toContain('captureErrors(page)')
   })
 
-  it('tiers-check ships from base, not testkit: every UI part has it even without the testkit module', () => {
+  it('tiers-check + the arch guards ship from base, not testkit: every UI part has them even without the testkit module', () => {
     const { dir, r } = scaffold(['--kind', 'nuxt-app'])
-    expect(r.json.locked).toEqual(['scripts/gate-ci.mjs', 'scripts/lib/heavy-run-global-setup.mjs', 'tests/kit/tiers-check.mjs'])
+    expect(r.json.locked).toEqual(['scripts/gate-ci.mjs', 'scripts/lib/heavy-run-global-setup.mjs', 'tests/kit/dependency-cruiser.config.cjs', 'tests/kit/size-check.mjs', 'tests/kit/tiers-check.mjs'])
     expect(read(dir, 'tests/kit/tiers-check.mjs')).toContain('DO NOT EDIT')
     expect(read(dir, '.memory/docs/guides/usage.md')).toContain('tiers-check')
+    expect(read(dir, '.memory/docs/guides/usage.md')).toContain('pure-logic zones')
   })
 })
 

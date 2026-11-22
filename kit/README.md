@@ -326,13 +326,13 @@ written for an agent working inside the project, where it lands as `.memory/docs
 nuxt-app    Nuxt 4 SPA extending the layer by git tag · DESIGN.md · vitest (nuxt env) · playwright e2e against the
             built app that fails on any pageerror / console error, served on the project's own e2e port (UI port
             + 10000; `E2E_PORT` overrides) so two projects can run e2e at once · test tiers (GATE.md): gate =
-            typecheck + lint + unit (no build, no browser) / test:smoke = build + the @smoke e2e / gate:full =
+            arch guards + typecheck + lint + unit (no build, no browser) / test:smoke = build + the @smoke e2e / gate:full =
             gate + all e2e · every playwright run queues host-wide through the locked heavy-run helper (globalSetup;
             exit 75 = queue full = not run) · tests/tiers.json (exclusive) maps changed paths to specs · security
             headers on every page (nosniff, no framing, referrer policy) through `routeRules`
 api         hono on Node (tsx dev, tsc build -> dist/) · src/config.ts = zod env schema: a missing key stops the boot
             and is named, no value is ever printed · /health/live · one JSON log line per request · graceful shutdown
-            · src/app.ts creates the app · src/kit/** = locked runtime · gate = typecheck + lint + unit,
+            · src/app.ts creates the app · src/kit/** = locked runtime · gate = arch guards + typecheck + lint + unit,
             gate:full adds the build (no e2e — the tier split is scripts alone) · `--with api,db` replaces the plain
             app with the API standard below
 fullstack   api/ + ui/ in one repo, each with its own package.json and lockfile; the UI server proxies /api/** to
@@ -342,7 +342,8 @@ fullstack   api/ + ui/ in one repo, each with its own package.json and lockfile;
 Every kind gets `.gitignore` (first), `README.md`, `.memory/docs/{brief,context,guides,changelog}` (the brief lives
 in ONE place, `.memory/docs/brief/brief.md` — the README links to it; there is no root `brief.md`),
 `.env.example` per part, `.scaffold.json`, and `npm run gate` / `gate:ci` at the root. The README and `next[]` say
-that the repository must stay private: the answers, `docker/` and the env examples record deployment details. `gate` is typecheck → lint
+that the repository must stay private: the answers, `docker/` and the env examples record deployment details. `gate` is
+arch guards → typecheck → lint
 (`oxlint --deny-warnings`, build output ignored through `.oxlintrc.json`) → unit tests. `gate:ci` (locked
 `scripts/gate-ci.mjs`) = gate + `gitleaks` (absent binary: a visible `NOTICE … SKIPPED` locally, a failure when `CI`
 is set) + `npm audit --audit-level=high` in every directory that has a lockfile. The secret scan covers the whole
@@ -581,3 +582,26 @@ Between releases the locked runtime may change freely on the branch: nothing rea
 checkout that is not at a tag says so (`kit.unreleased`). Do not bump the version for work in progress.
 
 Never move or re-use a tag. A wrong release is fixed by the next patch version.
+
+## Architecture guards (every part, t1450)
+
+Two locked files from the base module run inside every part's `gate`, before typecheck:
+
+- `tests/kit/size-check.mjs` — a NEW source file (.ts/.vue, under src/app/server/shared/lib) over 500 lines fails the
+  gate; a file already over the limit when the baseline was recorded may exist, but growing it prints a warning (exit
+  0 — existing debt is never refactored backwards, it is just not allowed to compound silently). Tests, `*.spec.ts`
+  and `*.d.ts` are exempt. `--write-baseline` re-records current sizes (adopt once, or after shrinking so it tightens).
+- `tests/kit/dependency-cruiser.config.cjs` + `depcruise . --ignore-known tests/kit/depcruise-baseline.json` — import
+  rules with a known-violations baseline: existing debt passes, a NEW violation fails, fixed violations go stale by
+  themselves (shrink the baseline with `--baseline --baseline-mode shrink-only` after fixing some). Every rule's
+  error prints its own remediation. Rules:
+  - **pure-logic zones** — UI: `shared/utils/` (pure functions importable from app and server alike), API:
+    `src/resources/<name>/<name>.rules.ts`. No fs/child_process/network modules, no frameworks (vue, nuxt, hono…),
+    no db clients; zod is allowed. Pure calculation/parsing/validation lives here, unit-tested as a function.
+  - **client ≠ server** — files under `app/` never import from `server/` (`import type` is exempt; with the tsc
+    parser it is erased in .ts and .vue alike).
+  - **no import cycles**.
+  Nuxt auto-imports create no import statement, so they are invisible to dependency-cruiser — the rules police
+  explicit imports only. The config picks the tsc parser when the package's typescript is <7 or >=7.1 and falls back
+  to swc (`@swc/core`, an api-kind devDependency) for typescript 7.0, which has no transpiler API dependency-cruiser
+  can use — without the fallback the api kind's .ts files would silently drop out of the graph.

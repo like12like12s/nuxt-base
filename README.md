@@ -69,7 +69,7 @@ node kit/bin/scaffold.mjs new my-app --kind nuxt-app --dir ../my-app && cd ../my
 ```bash
 npm install
 npm run dev          # playground on :3517
-npm run gate         # typecheck + lint + vitest (layer + kit unit tests) + templates mirror check — no build, no e2e
+npm run gate         # tiers-check + arch guards (size-check + dependency-cruiser) + typecheck + lint + vitest (layer + kit unit tests) + templates mirror check — no build, no e2e
 npm run test:smoke   # build playground + @smoke e2e — the T1 pair with gate (GATE.md tiers; queue via heavy-run)
 npm run gate:full    # gate + playground build + all e2e — T2
 npm run gate:kit     # kit: scaffold every kind/preset into a temp dir -> install -> gate -> build -> run (through heavy-run)

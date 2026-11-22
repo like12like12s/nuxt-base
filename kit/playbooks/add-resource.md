@@ -55,6 +55,10 @@ A 400 from the API is shown at the field it is about: `apiProblem(res.error).fie
    A table whose migration has already shipped gets the rule in a NEW migration, the same on SQLite and MySQL:
    `up: (db) => addLiveUnique(db, '<table>', '<column>')`, `down: (db) => dropLiveUnique(db, '<table>', '<column>')`
    (`src/kit/db/schema.ts`; it refuses to run while live rows still share a value).
+   Pure rules — calculation, parsing, validation that reads nothing (totals, code checks, derived values) — go in
+   `src/resources/<name>/<name>.rules.ts`, the pure-logic zone the gate polices (no fs, no frameworks, no db clients;
+   zod is fine). Create the file when the first such rule appears; unit-test it like any function, not through the
+   API. Rules that must read the DB stay in the repo.
 
 4. Fullstack — every field you added, in both pages: an entry in `form` (a `ref({...})`, not `reactive()`), an input
    with its `problem.fields.<field>` line in the form, the field in the request `body`, a row in the detail list —

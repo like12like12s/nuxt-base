@@ -36,7 +36,7 @@
           "test": "vitest run",
           "test:e2e": "npm run build && playwright test",
           "test:smoke": "npm run build && playwright test --grep @smoke",
-          "gate": "node tests/kit/tiers-check.mjs && npm run typecheck && npm run lint && npm run test",
+          "gate": "node tests/kit/tiers-check.mjs && node tests/kit/size-check.mjs && depcruise . --config tests/kit/dependency-cruiser.config.cjs --ignore-known tests/kit/depcruise-baseline.json --output-type err-long && npm run typecheck && npm run lint && npm run test",
           "gate:full": "npm run gate && npm run test:e2e"
         },
         "dependencies": {
@@ -51,6 +51,7 @@
           "@nuxt/test-utils": "^4.4.0",
           "@playwright/test": "^1.65.1",
           "@vue/test-utils": "^2.6.0",
+          "dependency-cruiser": "^18.8.0",
           "happy-dom": "^21.0.4",
           "typescript": "^5.9.0",
           "vitest": "^5.1.0",

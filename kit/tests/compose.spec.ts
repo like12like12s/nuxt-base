@@ -61,7 +61,7 @@ describe('new — composition', () => {
     expect(Object.keys(m)).toEqual(['kit', 'kind', 'modules', 'db', 'deploy', 'layerRef', 'answers', 'locked'])
     expect(m).toMatchObject({ kit: rootPkg.version, kind: 'api', modules: ['base'], db: null, deploy: null, layerRef: null })
     expect(Object.keys(m.locked).sort()).toEqual([...r.json.locked].sort())
-    expect(Object.keys(m.locked)).toEqual(['scripts/gate-ci.mjs', 'src/kit/api/context.ts', 'src/kit/api/env.ts', 'src/kit/api/log.ts', 'src/kit/api/shutdown.ts'])
+    expect(Object.keys(m.locked)).toEqual(['scripts/gate-ci.mjs', 'src/kit/api/context.ts', 'src/kit/api/env.ts', 'src/kit/api/log.ts', 'src/kit/api/shutdown.ts', 'tests/kit/dependency-cruiser.config.cjs', 'tests/kit/size-check.mjs'])
     const hashes = snapshot(dir)
     for (const [path, hash] of Object.entries(m.locked)) expect(`sha256:${hashes[path]}`, path).toBe(hash)
     for (const path of Object.keys(m.locked)) expect(read(dir, path), path).toMatch(/DO NOT EDIT/)
@@ -128,7 +128,7 @@ describe('new — test tiers', () => {
   it('nuxt-app: gate = typecheck + lint + unit, smoke/full scripts, @smoke-tagged skeleton, tiers.json, queue helper wired and locked', () => {
     const { dir } = scaffold(['--kind', 'nuxt-app'])
     const pkg = JSON.parse(read(dir, 'package.json'))
-    expect(pkg.scripts.gate).toBe('node tests/kit/tiers-check.mjs && npm run typecheck && npm run lint && npm run test') // tiers-check first, no build, no playwright
+    expect(pkg.scripts.gate).toBe('node tests/kit/tiers-check.mjs && node tests/kit/size-check.mjs && depcruise . --config tests/kit/dependency-cruiser.config.cjs --ignore-known tests/kit/depcruise-baseline.json --output-type err-long && npm run typecheck && npm run lint && npm run test') // tiers-check + arch guards first, no build, no playwright
     expect(pkg.scripts['test:smoke']).toBe('npm run build && playwright test --grep @smoke')
     expect(pkg.scripts['gate:full']).toBe('npm run gate && npm run test:e2e')
     expect(JSON.parse(read(dir, 'tests/tiers.json'))).toEqual({
@@ -606,10 +606,11 @@ describe('lint step of the generated gate', () => {
     for (const part of parts) {
       const pkg = JSON.parse(read(dir, `${part}package.json`))
       expect(pkg.scripts.lint, part).toBe('oxlint --deny-warnings')
-      // ui parts open the gate with tiers-check (the tier-contract guard, t1449); the api has no tiers.json, no stage
+      // ui parts open the gate with tiers-check (the tier-contract guard, t1449); every part runs the arch guards
+      // (size-check + depcruise with a committed baseline, t1450) before typecheck
       expect(pkg.scripts.gate, part).toBe(part === 'ui/' || kind === 'nuxt-app'
-        ? 'node tests/kit/tiers-check.mjs && npm run typecheck && npm run lint && npm run test'
-        : 'npm run typecheck && npm run lint && npm run test')
+        ? 'node tests/kit/tiers-check.mjs && node tests/kit/size-check.mjs && depcruise . --config tests/kit/dependency-cruiser.config.cjs --ignore-known tests/kit/depcruise-baseline.json --output-type err-long && npm run typecheck && npm run lint && npm run test'
+        : 'node tests/kit/size-check.mjs && depcruise . --config tests/kit/dependency-cruiser.config.cjs --ignore-known tests/kit/depcruise-baseline.json --output-type err-long && npm run typecheck && npm run lint && npm run test')
       expect(pkg.devDependencies.oxlint, part).toBeTruthy()
       expect(JSON.parse(read(dir, `${part}.oxlintrc.json`)).ignorePatterns, part).toEqual(expect.arrayContaining(['.nuxt', '.output', 'dist', 'node_modules']))
     }

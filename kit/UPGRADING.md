@@ -18,6 +18,19 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
 
 ## 0.4.0 -> next
 
+- Architecture guards (t1450) — two new locked files per part (`tests/kit/size-check.mjs`,
+  `tests/kit/dependency-cruiser.config.cjs`, copied by `scaffold update`) plus two app-owned baselines you do not
+  have yet; take those from the kit (`scaffold update --show ui/tests/kit/size-baseline.json` etc.) or write
+  `[]` / `{"version":1,"limit":500,"files":{}}`. Then, by hand, in each part's `package.json`:
+  - devDependency `"dependency-cruiser": "^18.8.0"` (kind `api` also `"@swc/core": "^1.16.22"` — its typescript 7.0
+    has no transpiler API dependency-cruiser can use), then `npm install`.
+  - prepend the arch stages to `gate`: `node tests/kit/size-check.mjs && depcruise . --config
+    tests/kit/dependency-cruiser.config.cjs --ignore-known tests/kit/depcruise-baseline.json --output-type err-long
+    && ` (UI parts keep `node tests/kit/tiers-check.mjs && ` first). If depcruise finds existing violations, record
+    them once — same cruise with `--baseline tests/kit/depcruise-baseline.json` instead of `--ignore-known …`
+    (writes the file, exit 0); for the size side run `node tests/kit/size-check.mjs --write-baseline` — existing
+    debt passes, only new violations fail. See the kit README, "Architecture guards".
+  - kind `nuxt-app`: create the pure-logic zone dir `shared/utils/` (a `.gitkeep` is enough — the kit scaffolds one).
 - Test tiers (GATE.md, t1444) — `package.json` scripts are app-owned, so add them by hand:
   - kind `nuxt-app` (and the `ui/` part of fullstack): `"test:smoke": "npm run build && playwright test --grep @smoke"`
     and `"gate:full": "npm run gate && npm run test:e2e"`; tag your main-flow e2e tests `@smoke` (the generated

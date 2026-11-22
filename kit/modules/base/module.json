@@ -1,13 +1,26 @@
 {
   "name": "base",
   "status": "ready",
-  "description": "Always included: README, .memory docs (brief, context, usage, changelog), .scaffold.json, gate + gate:ci (gitleaks, npm audit) + tiers-check (UI parts)",
+  "description": "Always included: README, .memory docs (brief, context, usage, changelog), .scaffold.json, gate + gate:ci (gitleaks, npm audit) + tiers-check (UI parts) + arch guards (size-check + dependency-cruiser, all parts)",
   "kinds": ["nuxt-app", "api", "fullstack"],
   "requires": [],
   "contributes": {
     "ui": {
-      "locked": [{ "from": "runtime/testing/tiers-check.mjs", "to": "tests/kit/tiers-check.mjs" }],
-      "usage": "usage-tiers.md"
+      "locked": [
+        { "from": "runtime/testing/tiers-check.mjs", "to": "tests/kit/tiers-check.mjs" },
+        { "from": "runtime/testing/size-check.mjs", "to": "tests/kit/size-check.mjs" },
+        { "from": "runtime/testing/dependency-cruiser.config.cjs", "to": "tests/kit/dependency-cruiser.config.cjs" }
+      ],
+      "files": [{ "from": "files-ui", "to": "" }],
+      "usage": ["usage-tiers.md", "usage-arch.md"]
+    },
+    "api": {
+      "locked": [
+        { "from": "runtime/testing/size-check.mjs", "to": "tests/kit/size-check.mjs" },
+        { "from": "runtime/testing/dependency-cruiser.config.cjs", "to": "tests/kit/dependency-cruiser.config.cjs" }
+      ],
+      "files": [{ "from": "files-api", "to": "" }],
+      "usage": "usage-arch.md"
     },
     "project": {
       "package": {

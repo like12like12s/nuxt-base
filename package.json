@@ -15,7 +15,7 @@
     "test:smoke": "npm run build && playwright test --grep @smoke",
     "test:templates": "scripts/sync-templates.sh --check",
     "lint": "oxlint --deny-warnings kit/runtime kit/lib kit/bin",
-    "gate": "node kit/runtime/testing/tiers-check.mjs && npm run typecheck && npm run lint && npm run test:unit && npm run test:templates",
+    "gate": "node kit/runtime/testing/tiers-check.mjs && node kit/runtime/testing/size-check.mjs && depcruise . --config kit/runtime/testing/dependency-cruiser.config.cjs --ignore-known tests/kit/depcruise-baseline.json --output-type err-long && npm run typecheck && npm run lint && npm run test:unit && npm run test:templates",
     "gate:full": "npm run gate && npm run test:e2e",
     "gate:ci": "node kit/runtime/project/gate-ci.mjs",
     "gate:kit": "node kit/tests/kit-gate.mjs"
@@ -31,6 +31,7 @@
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@playwright/test": "^1.65.1",
     "@vue/test-utils": "^2.6.0",
+    "dependency-cruiser": "^18.8.0",
     "happy-dom": "^21.0.4",
     "hono": "^4.13.18",
     "kysely": "^0.29.9",

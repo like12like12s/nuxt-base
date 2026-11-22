@@ -24,4 +24,8 @@ npm run build && npm run serve
   cancel, the error page) match — write new pages in the same language; override a single layer label with
   `nuxtBase.labels`.
 - Read `DESIGN.md` before touching UI. Pages go in `app/pages/`, app-only components in `app/components/`.
+- Where UI logic lives: **pure functions** (calculation, parsing, formatting, validation) in `shared/utils/` — the
+  pure-logic zone, importable from both app and server, no Vue/Nitro imports (the gate's depcruise stage enforces
+  it); **stateful logic** (refs, stores, watchers) in `app/composables/`; **rendering** in components. A page stays
+  wiring: fetch → call a pure function → render.
 - New page: `scaffold add page <name>`.
