@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1089 — dock migrated to the layer (1st app of the remaining set) + parity-shots --state
+- dock (Nuxt 4 + Tailwind 3.4 via @nuxtjs/tailwindcss) now extends v0.5.5 with Tailwind 4; deployed, parity + live proof in dock's changelog (dock 3667f2a). Recipe that worked: keep app components whose look differs from the layer's as app-level overrides (same name wins), drop the identical/superset ones; `@tailwindcss/upgrade` migrates the CSS but cannot do templates while v3 sits in node_modules — rename by hand (bare `rounded`, `backdrop-blur`, `bg-gradient-to-*`); add v3 compat (gray-200 default border, button cursor) in the app css with `@reference "tailwindcss"`.
+- Visible layer-default deltas any migrating app will show: Noto Sans Thai first in `--font-sans` (Thai wraps narrower), `color-scheme: dark` (dark native checkboxes), Btn `gap-2`.
+- `scripts/parity-shots.mjs shoot … --state file.json` (Playwright storageState: cookies + localStorage) — shoot logged-in pages and pages behind a first-run tour on both sides.
+- Remaining apps split into one task each (see t1089 notes).
+
 ### t1450b — fresh-review r1 (3🔴 10🟡) + kit-gate round: fixed 3🔴 + 8🟡 + 1 kit-gate failure, contested 2🟡
 - kit gate (first T2 run): 17/21 — the 4 container combos ELOOPed in depcruise on the preset's self-referential root symlink (`api -> .` / `web -> .`). `exclude` cannot stop the crawler; `doNotFollow: ^(api|web)$` does (8053b08). Container combos re-run: 6/6.
 - 🔴 `pure-zone-framework` never fired on an INSTALLED package: `exclude: node_modules` dropped every resolved npm edge and the bare-name regex never matched `node_modules/vue/index.js` (my sandbox had no `vue` installed, so the test passed for the wrong reason — reproduced in the generated app). Now: node_modules only in `doNotFollow`, pattern matches `node_modules/<pkg>/` AND the bare specifier, no dependencyTypes filter (npm-dev / npm-no-pkg like h3 count). Spec fixture now carries a fake installed `vue`.
