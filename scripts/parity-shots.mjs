@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Parity screenshots for an app migrating to the layer (or any before/after UI change).
-//   node scripts/parity-shots.mjs shoot <baseURL> <outDir> <route...> [--rewrite from=to] [--width 1280]
+//   node scripts/parity-shots.mjs shoot <baseURL> <outDir> <route...> [--rewrite from=to] [--width 1280] [--state file.json]
 //   node scripts/parity-shots.mjs diff  <beforeDir> <afterDir> <diffDir>
 // shoot: full-page PNG per route + JSON (status, title, height, JS errors). --rewrite reroutes API calls (e.g. a local
 //        build whose API base points at a host that is not running) so both sides read the same backend.
+//        --state = Playwright storageState JSON (cookies + localStorage) — a logged-in session, a dismissed tour.
 // diff : pixelmatch per file → % changed pixels + a diff PNG. Exit 0 always; read the table.
 import { chromium } from '@playwright/test'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -13,11 +14,11 @@ const [cmd, ...rest] = process.argv.slice(2)
 const flag = (name) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? rest.splice(i, 2)[1] : undefined }
 
 if (cmd === 'shoot') {
-  const rewrite = flag('rewrite'); const width = Number(flag('width')) || 1280
+  const rewrite = flag('rewrite'); const width = Number(flag('width')) || 1280; const state = flag('state')
   const [base, out, ...routes] = rest
   mkdirSync(out, { recursive: true })
   const browser = await chromium.launch()
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', ...(state ? { storageState: state } : {}) })
   if (rewrite) { const [from, to] = rewrite.split('='); 
     // fetch + fulfill (not continue): continue() cannot change protocol, and a local http build often needs an https API
     await ctx.route(`${from}/**`, async (r) => {
