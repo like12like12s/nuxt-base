@@ -342,16 +342,18 @@ describe('Tailwind 4 scale (t1839: v3 `*-sm` utilities render one step larger un
   it('Drawer: backdrop uses backdrop-blur-xs (4px, the v3 blur-sm look), not backdrop-blur-sm (8px in v4)', async () => {
     const { default: Drawer } = await import('../../app/components/Drawer.vue')
     const w = await mountSuspended(Drawer, { props: { modelValue: true, label: 'Filters' }, attachTo: document.body })
-    const backdrop = document.body.querySelector('[role="dialog"]')?.previousElementSibling
-    expect(backdrop?.classList.contains('backdrop-blur-xs')).toBe(true)
-    expect(backdrop?.classList.contains('backdrop-blur-sm')).toBe(false)
-    w.unmount()
+    try {
+      const backdrop = document.body.querySelector('[role="dialog"]')?.previousElementSibling
+      expect(backdrop?.classList.contains('backdrop-blur-xs')).toBe(true)
+      expect(backdrop?.classList.contains('backdrop-blur-sm')).toBe(false)
+    } finally { w.unmount() }
   })
+  // Policy: the layer never uses the `-sm` step of these scales (v4 `-xs` = the v3 `-sm` look), so a v3 copy can't slip in.
   it('layer components carry no v3-scale `-sm` blur/shadow/rounded utilities (copied v3 markup would render bigger)', async () => {
     const { readdirSync, readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
     const dir = join(process.cwd(), 'app/components')
-    const bad = /(?<![\w-])(?:backdrop-blur|blur|drop-shadow|shadow|rounded)-sm(?![\w-])/
+    const bad = /(?<![\w-])(?:backdrop-blur|blur|drop-shadow|shadow|rounded(?:-(?:[tblrse]|tl|tr|bl|br|ss|se|es|ee))?)-sm(?![\w-])/
     const hits = readdirSync(dir).filter(f => f.endsWith('.vue'))
       .filter(f => bad.test(readFileSync(join(dir, f), 'utf8')))
     expect(hits).toEqual([])
