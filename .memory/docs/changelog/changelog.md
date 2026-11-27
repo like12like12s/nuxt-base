@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1841 — nuxt specs fail on ai verify's clean checkout (symlinked node_modules)
+- Root cause: ai verify (t1520) clones HEAD and symlinks node_modules from the source checkout. @nuxt/test-utils injects its runtime entry as a setupFile by absolute real path (config.mjs `resolver.resolve('./runtime/entry')`), which then lies outside the clone root; Vite's default `server.fs.allow` refused it → "Cannot find module /@fs/<repo>/node_modules/@nuxt/test-utils/dist/runtime/entry.mjs" in every nuxt-environment spec. Fix: vitest.config allows the real node_modules dir (skipped when absent = hoisted deps); same in the kit nuxt-app template + UPGRADING `0.4.0 -> next` note for existing apps.
+- Sweep: other `defineVitestConfig` users with the same exposure — thaiscam, card-shop-poc, kit-ref/ui (follow-up task); kit api kind does not use @nuxt/test-utils.
+- Why missed: no run exercised a symlinked node_modules. Added tests/unit/clean-checkout.spec.ts — copies the tracked tree to a tmp dir with node_modules symlinked and runs a nuxt spec there (replayed with the old config: fails with the incident error).
+
 ### t1839 — Drawer backdrop blur back to 4px under Tailwind 4
 - Root cause: Drawer kept the Tailwind 3 class `backdrop-blur-sm`; Tailwind 4 rescaled blur (v4 `-sm` = 8px, v4 `-xs` = 4px = old v3 `-sm`), so every layer app showed a heavier blur than its v3 copy (seen in the t1704 pagewatch parity). Now `backdrop-blur-xs` (built CSS: `--blur-xs: 4px`); template mirror synced (dev-mem 7a4833b).
 - Sweep: app/components has no other v3-scale `-sm` blur/shadow/rounded/drop-shadow token; bare `rounded`/`shadow` keep the same values in v4. Not changed: `outline-none` (v4 = outline-style none) — every use pairs it with a focus ring.
