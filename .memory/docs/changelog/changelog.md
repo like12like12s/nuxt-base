@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1880 — CI red: clean-checkout spec matched coloured vitest output
+- Root cause: the inner vitest run passed in GitHub Actions, but CI sets FORCE_COLOR, so the summary read `Test Files <ANSI> 1 passed` and the regex missed it. Locally there is no FORCE_COLOR, so the output was plain. Fix: drop FORCE_COLOR, set NO_COLOR for the inner run, and run stripVTControlCharacters before matching (3916bbc).
+- Sweep: the only spec that spawns a colourising tool (vitest) and matches its output; the other stdout matches run our own plain-text CLIs.
+- Why missed: local runs never had FORCE_COLOR. Replay: `FORCE_COLOR=1 npx vitest run tests/unit/clean-checkout.spec.ts`: old spec exit 1, new spec exit 0.
+
 ### t1841 — nuxt specs fail on ai verify's clean checkout (symlinked node_modules)
 - Root cause: ai verify (t1520) clones HEAD and symlinks node_modules from the source checkout. @nuxt/test-utils injects its runtime entry as a setupFile by absolute real path (config.mjs `resolver.resolve('./runtime/entry')`), which then lies outside the clone root; Vite's default `server.fs.allow` refused it → "Cannot find module /@fs/<repo>/node_modules/@nuxt/test-utils/dist/runtime/entry.mjs" in every nuxt-environment spec. Fix: vitest.config allows the real node_modules dir (skipped when absent = hoisted deps); same in the kit nuxt-app template + UPGRADING `0.4.0 -> next` note for existing apps.
 - Sweep: other `defineVitestConfig` users with the same exposure — thaiscam, card-shop-poc, kit-ref/ui (follow-up task); kit api kind does not use @nuxt/test-utils.
