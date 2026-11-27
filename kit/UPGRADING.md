@@ -18,6 +18,11 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
 
 ## 0.4.0 -> next
 
+- `vitest.config.ts` (UI part; `ui/vitest.config.ts` in a fullstack app) — allow the real node_modules dir in Vite's
+  `server.fs.allow`, else a run whose node_modules is a symlink to another checkout (ai verify's clean-checkout run)
+  fails every nuxt spec with `Cannot find module /@fs/.../@nuxt/test-utils/dist/runtime/entry.mjs` (t1841). Take the
+  current form with `scaffold update --show ui/vitest.config.ts` (two imports, the `nodeModules` const and
+  `server: { fs: { allow: nodeModules } }`).
 - Architecture guards (t1450) — two new locked files per part (`tests/kit/size-check.mjs`,
   `tests/kit/dependency-cruiser.config.cjs`, copied by `scaffold update`) plus two app-owned baselines you do not
   have yet; take those from the kit (`scaffold update --show ui/tests/kit/size-baseline.json` etc.) or write
