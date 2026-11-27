@@ -29,8 +29,12 @@ Measured: a consumer build with the peers installed takes ~6 s. `[ 'github:…',
 
 - **Tokens** (`app/assets/css/base.css`, `@theme`): `bg-bg bg-surface bg-surface-2 border-line text-fg text-fg-2 text-muted
   text-faint bg-accent text-accent-fg bg-danger rounded-ui` — zinc dark default (UI standard v1). `dark:` is class-driven
-  (`html.dark`). Scrollbar/focus/reduced-motion base styles included. External sites override tokens in their own css
-  with another `@theme { --color-bg: … }` block after the layer's.
+  (`html.dark`). Scrollbar/focus/reduced-motion base styles included. External sites re-skin by overriding the CSS
+  variables in their own css (nuxt.config `css`): `:root { --color-bg: …; --color-accent: … }` — the layer's utilities
+  read the tokens through `var()`, and an unlayered `:root` beats the layer's `@layer theme`. Do **not** use an
+  `@theme { … }` block for this: utilities compile only in the layer's `base.css`, so an `@theme` in a css that just
+  `@reference`s tailwindcss is dropped silently. A brand-new token name (new utility) needs a layer change, not app css
+  (`tests/unit/theme-override.spec.ts`).
 - **Components** (auto-imported, no prefix): Avatar Badge Btn Card ConfirmModal Drawer Dropdown DropdownItem Field
   HelpPopover IconButton Input Markdown Modal QuickChat SearchSpotlight Segmented Select Slider StatCard Table Tabs Toast
   Toggle Tooltip UiHint (the former template set) + `LoadingState` `EmptyState` `ErrorState` `AsyncState`.

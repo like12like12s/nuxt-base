@@ -1,6 +1,8 @@
 /* nuxt-base — Tailwind 4 preset + design tokens + global base styles.
- * Loaded by the layer's nuxt.config. Consumers add their own css AFTER (nuxt.config `css`) and may redefine
- * any token in an `@theme` block of their own. Do not copy this file into an app. */
+ * Loaded by the layer's nuxt.config. Consumers re-skin by redefining the token variables in a plain `:root { … }`
+ * of their own css (nuxt.config `css`) — an `@theme` block there is dropped, because utilities compile only here.
+ * Keep `@theme` (not `@theme inline`): the override relies on utilities reading tokens via var() (t1908).
+ * Do not copy this file into an app. */
 @import "tailwindcss";
 
 /* The layer may live in node_modules/.c12/… where Tailwind does not auto-scan — register its components explicitly. */

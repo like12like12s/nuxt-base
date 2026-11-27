@@ -2,8 +2,9 @@
 
 Single source of truth for this project's visual identity. Read it before writing or changing UI. The numbers live in
 the nuxt-base layer (`app/assets/css/base.css`, `@theme` tokens) — this file says how the app uses them and records
-every deliberate deviation. To change a token for this app only, override it in the app's own css with another
-`@theme { --color-…: … }` block and write the change down here first.
+every deliberate deviation. To change a token for this app only, redefine its variable in the app's own css with a
+plain `:root { --color-…: … }` (not an `@theme` block — utilities compile in the layer, so that is dropped) and write
+the change down here first.
 
 ## 1. Visual theme
 
