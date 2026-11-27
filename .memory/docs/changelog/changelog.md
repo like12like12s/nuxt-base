@@ -4,6 +4,13 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1889 — v0.5.6 rolled out to the generate-based consumers
+- pagewatch/ui 6f63f12: regenerated, prerender list has no `/`, the index.html served on :3912 is byte-identical to the new build (one `</html>`); repo gate green (unit + e2e + ext e2e).
+- keeper/ui 7cf48f2: bumped and dropped the local `prerender.ignore` + scripts/check-dist.mjs, since the layer now does both; rsynced to keeper's static ui/dist (previous dist backed up, decision d-b3ec0d), live / matches the build.
+- drill/ui fc25e48: deployed via docker/deploy-docker.sh (tag 20261127-174125-fc25e48, smoke 200, d-114dae). Its image uses `nuxt build` (node server), so the live app was never torn.
+- affiliate-video/studio/web 76fad48 and metool 8733bff sit on branch t1889-layer-v056 in worktrees, because live owner sessions hold those checkouts; handed to them to merge and rebuild. Web e2e passed and metool's npm test passed 9/9. metool (cloudflare-pages `nuxt build`) prerenders nothing, so it was never affected.
+- Others (dock, lens/ui, health-dash/ui, notifer/ui, kit-ref/ui, card-shop-poc) take it on their next bump.
+
 ### t1855 — client-only `nuxt generate` tore index.html (v0.5.6)
 - Root cause: with ssr:false, @nuxt/nitro-server adds `/index.html` to the prerender routes (`if (clientOnlyApp) routes.add("/index.html")`) next to `/`; both write `<publicDir>/index.html` in parallel and the interleaved writes leave a torn file — stray `__NUXT_DATA__` text under the page (seen in keeper t1698). Fix now lives in the layer: `modules/spa-generate.ts` (registered in nuxt.config) skips `/` on client-only apps (`/index.html` alone writes the identical shell) and, on `prerender:done`, fails the generate when any prerendered HTML is not one complete document or index.html is missing.
 - Proof: tests/unit/spa-generate.spec.ts runs a real `nuxt generate` of the playground (own buildDir + tmp output via NUXT_BASE_GENERATE_OUT): only /200.html, /404.html and /index.html are prerendered, and with NUXT_BASE_TORN_PROBE (tears 200.html) the generate exits non-zero and names the file; plus checker unit cases. Replay with the ignore removed: the spec fails (`/` prerendered again).
