@@ -7,6 +7,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } fro
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 import { describe, expect, it } from 'vitest'
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
@@ -27,9 +28,11 @@ describe('nuxt-environment specs on a checkout whose node_modules is a symlink (
       }
       symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'))
       // the outer run's VITEST* variables would make the inner vitest think it is a worker of this one
-      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && k !== 'TEST' && k !== 'NODE_ENV'))
+      // CI sets FORCE_COLOR, which puts ANSI codes between "Test Files" and "1 passed" (t1880): ask for plain output
+      // and strip anything that still slips through
+      const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && k !== 'TEST' && k !== 'NODE_ENV' && k !== 'FORCE_COLOR')), NO_COLOR: '1' }
       const run = spawnSync(process.execPath, [join(REPO, 'node_modules/vitest/vitest.mjs'), 'run', SPEC], { cwd: dir, env, encoding: 'utf8', timeout: 100_000, killSignal: 'SIGKILL' })
-      const output = `${run.stdout}\n${run.stderr}`
+      const output = stripVTControlCharacters(`${run.stdout}\n${run.stderr}`)
       expect(output).not.toContain('Cannot find module')
       expect(output).toMatch(/Test Files\s+1 passed/)
       expect(run.status).toBe(0)
