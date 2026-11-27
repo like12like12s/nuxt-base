@@ -2,8 +2,11 @@
 export default defineNuxtConfig({
   extends: ['..'],
   devServer: { host: '0.0.0.0', port: 3517 },
-  // Test-only (tests/unit/spa-generate.spec.ts): generate into a tmp dir so the e2e build in .output is left alone.
-  ...(process.env.NUXT_BASE_GENERATE_OUT ? { nitro: { output: { dir: process.env.NUXT_BASE_GENERATE_OUT } } } : {}),
+  // Test-only (tests/unit/spa-generate.spec.ts): own buildDir + tmp output, so the e2e .output and the .nuxt that parallel
+  // nuxt-environment specs read are left alone. The buildDir stays inside the repo: from /tmp the server deps don't resolve.
+  ...(process.env.NUXT_BASE_GENERATE_OUT
+    ? { buildDir: 'node_modules/.cache/nuxt-base-spa-generate', nitro: { output: { dir: process.env.NUXT_BASE_GENERATE_OUT } } }
+    : {}),
   // Test-only probe for tests/unit/spa-generate.spec.ts: tear a prerendered file so the layer's post-generate check must fail.
   hooks: process.env.NUXT_BASE_TORN_PROBE
     ? {

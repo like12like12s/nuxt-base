@@ -37,7 +37,7 @@ describe('findBrokenHtml', () => {
 })
 
 // Real `nuxt generate` of the playground (ssr:false via the layer): the module must drop `/` and its check must fail
-// the build on a torn prerendered file. Tests in a file run serially (both share playground/.nuxt).
+// the build on a torn prerendered file. Builds use their own buildDir + tmp output (playground config).
 describe('nuxt generate on the playground', () => {
   const REPO = fileURLToPath(new URL('../..', import.meta.url))
   const generate = (out: string, env: Record<string, string> = {}) => {
