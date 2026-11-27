@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1919 — kit gate flaky at 'container: /version … builtAt'
+- Cause: not readiness. /version answered with builtAt 66 min old: the stamp (dist/build-time.txt) is written in a cached build layer, so an identical app built by an earlier gate run keeps that earlier time (correct product behaviour); the gate asserted age < 1h.
+- Fix: the gate compares /version builtAt with the stamp inside the running image (docker exec cat) + not in the future. Dockerfile/runtime unchanged. Sweep: no other clock-age assert in kit-gate.mjs.
+- Proof: --only api+ (7 combos incl. api+std+container, api+full+container) pass; ai verify T1 PASS.
+
 ### t1908 — token override doc: plain `:root` vars, not `@theme` in consumer css
 - Cause: utilities compile only in the layer's base.css (the one `@import "tailwindcss"`); a consumer css that just `@reference`s tailwindcss emits no theme vars, so the README's "another `@theme { --color-bg: … }` block" was dropped silently (found migrating lens/ui, t1699).
 - Fix (doc, layer unchanged): README "Tokens", base.css header and the kit's nuxt-app DESIGN.md template now say `:root { --color-…: … }` in app css — works because the layer keeps `@theme` (not `inline`), so utilities read `var(--color-…)` and an unlayered `:root` beats `@layer theme`. New token names still need a layer change.
