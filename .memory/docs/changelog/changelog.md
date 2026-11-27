@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1855 — client-only `nuxt generate` tore index.html (v0.5.6)
+- Root cause: with ssr:false, @nuxt/nitro-server adds `/index.html` to the prerender routes (`if (clientOnlyApp) routes.add("/index.html")`) next to `/`; both write `<publicDir>/index.html` in parallel and the interleaved writes leave a torn file — stray `__NUXT_DATA__` text under the page (seen in keeper t1698). Fix now lives in the layer: `modules/spa-generate.ts` (registered in nuxt.config) skips `/` on client-only apps (`/index.html` alone writes the identical shell) and, on `prerender:done`, fails the generate when any prerendered HTML is not one complete document or index.html is missing.
+- Proof: playground generate prerenders only /200.html, /404.html, /index.html; a probe that appends a stray tail to a prerendered file makes `nuxt generate` exit 1 with the file named. Unit spec tests/unit/spa-generate.spec.ts (torn/truncated/missing/_nuxt skip).
+- Sweep (11 layer consumers, none SSR): generate-based = pagewatch/ui (its current .output index.html IS torn: two `</html>`), metool, drill/ui, affiliate-video/studio/web, keeper/ui (local fix + check-dist, can drop after bump). Bumps + redeploys = t1889.
+- Why missed: nothing checked generated HTML; the layer had no generate test. Limit: the check runs at prerender:done, so files copied from `public/` afterwards are not checked (they are not prerendered, so not raced).
+
 ### t1880 — CI red: clean-checkout spec matched coloured vitest output
 - Root cause: the inner vitest run passed in GitHub Actions, but CI sets FORCE_COLOR, so the summary read `Test Files <ANSI> 1 passed` and the regex missed it. Locally there is no FORCE_COLOR, so the output was plain. Fix: drop FORCE_COLOR, set NO_COLOR for the inner run, and run stripVTControlCharacters before matching (3916bbc).
 - Sweep: the only spec that spawns a colourising tool (vitest) and matches its output; the other stdout matches run our own plain-text CLIs.
