@@ -396,8 +396,12 @@ async function gateCombo(combo, index) {
         if (svc === 'api' && plan.modules.includes('api')) {
           begin('container: /version of the image reports commit + builtAt (no build arg: tag + build stamp; build args win)')
           const version = await (await waitFor(`http://${mapped}/version`, 10_000)).json()
+          // builtAt is compared with the stamp inside the image, not with the clock: the stamp lives in a cached build
+          // layer, so an identical app built earlier (another gate run, same kit) keeps that earlier time — correct, and
+          // it made an "under an hour old" check fail at random (t1919).
+          const stamped = (await run(log, 'docker', ['exec', cid, 'cat', 'dist/build-time.txt'], { cwd: dir, timeout: 15_000 })).out.trim()
           const age = Date.now() - Date.parse(version.builtAt)
-          if (version.commit !== 'abc1234' || !(age >= 0 && age < 3_600_000)) throw new StepError(`/version without build args: ${JSON.stringify(version)}`)
+          if (version.commit !== 'abc1234' || version.builtAt !== stamped || !(age >= 0)) throw new StepError(`/version without build args: ${JSON.stringify(version)} (image stamp ${JSON.stringify(stamped)})`)
           const exact = `${tag}-args`
           images.add(exact)
           await dockerImage(log, ['build', '-q', '-t', exact, '--build-arg', `APP_COMMIT=${'c0ffee'.repeat(6)}c0ff`, '--build-arg', 'APP_BUILT_AT=2026-01-02T03:04:05Z', join(dir, svc)], { cwd: dir, timeout: 900_000 })
