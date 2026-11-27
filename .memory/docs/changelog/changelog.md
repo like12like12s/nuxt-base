@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1839 — Drawer backdrop blur back to 4px under Tailwind 4
+- Root cause: Drawer kept the Tailwind 3 class `backdrop-blur-sm`; Tailwind 4 rescaled blur (v4 `-sm` = 8px, v4 `-xs` = 4px = old v3 `-sm`), so every layer app showed a heavier blur than its v3 copy (seen in the t1704 pagewatch parity). Now `backdrop-blur-xs` (built CSS: `--blur-xs: 4px`); template mirror synced (dev-mem 7a4833b).
+- Sweep: app/components has no other v3-scale `-sm` blur/shadow/rounded/drop-shadow token; bare `rounded`/`shadow` keep the same values in v4. Not changed: `outline-none` (v4 = outline-style none) — every use pairs it with a focus ring.
+- Why missed: no test pinned the v3 scale. Added unit tests: Drawer backdrop class + a scan that fails on any v3-scale `-sm` blur/shadow/rounded token in layer components (replayed against the old class: both fail).
+
 ### t1089 — dock migrated to the layer (1st app of the remaining set) + parity-shots --state
 - dock (Nuxt 4 + Tailwind 3.4 via @nuxtjs/tailwindcss) now extends v0.5.5 with Tailwind 4; deployed, parity + live proof in dock's changelog (dock 3667f2a). Recipe that worked: keep app components whose look differs from the layer's as app-level overrides (same name wins), drop the identical/superset ones; `@tailwindcss/upgrade` migrates the CSS but cannot do templates while v3 sits in node_modules — rename by hand (bare `rounded`, `backdrop-blur`, `bg-gradient-to-*`); add v3 compat (gray-200 default border, button cursor) in the app css with `@reference "tailwindcss"`.
 - Visible layer-default deltas any migrating app will show: Noto Sans Thai first in `--font-sans` (Thai wraps narrower), `color-scheme: dark` (dark native checkboxes), Btn `gap-2`.
