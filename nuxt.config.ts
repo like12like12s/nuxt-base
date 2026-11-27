@@ -14,6 +14,8 @@ export default defineNuxtConfig({
 
   // Tailwind 4 via the Vite plugin — do NOT add @nuxtjs/tailwindcss or a second tailwindcss() plugin in the consumer.
   vite: { plugins: [tailwindcss()] },
+  // Client-only generate: skip the duplicate `/` prerender (torn index.html) + fail on broken HTML (t1855).
+  modules: [join(currentDir, 'modules/spa-generate.ts')],
   css: [join(currentDir, 'app/assets/css/base.css')],
 
   app: {
