@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1908 — token override doc: plain `:root` vars, not `@theme` in consumer css
+- Cause: utilities compile only in the layer's base.css (the one `@import "tailwindcss"`); a consumer css that just `@reference`s tailwindcss emits no theme vars, so the README's "another `@theme { --color-bg: … }` block" was dropped silently (found migrating lens/ui, t1699).
+- Fix (doc, layer unchanged): README "Tokens", base.css header and the kit's nuxt-app DESIGN.md template now say `:root { --color-…: … }` in app css — works because the layer keeps `@theme` (not `inline`), so utilities read `var(--color-…)` and an unlayered `:root` beats `@layer theme`. New token names still need a layer change.
+- Regression: tests/unit/theme-override.spec.ts (gate tier) compiles base.css + consumer css with @tailwindcss/node and pins all three facts. Sweep: no other doc/template repeats the old advice; apps already generated keep their own DESIGN.md (app-owned).
+
 ### t1889 — v0.5.6 rolled out to the generate-based consumers
 - pagewatch/ui 6f63f12: regenerated, prerender list has no `/`, the index.html served on :3912 is byte-identical to the new build (one `</html>`); repo gate green (unit + e2e + ext e2e).
 - keeper/ui 7cf48f2: bumped and dropped the local `prerender.ignore` + scripts/check-dist.mjs, since the layer now does both; rsynced to keeper's static ui/dist (previous dist backed up, decision d-b3ec0d), live / matches the build.
