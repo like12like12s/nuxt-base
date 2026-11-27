@@ -32,12 +32,10 @@ export default defineNuxtModule({
   meta: { name: 'nuxt-base:spa-generate' },
   setup(_options, nuxt) {
     if (nuxt.options.ssr) return
-    nuxt.hook('nitro:config', (config) => {
-      config.prerender ||= {}
-      config.prerender.ignore = [...(config.prerender.ignore || []), (path: string) => path === '/']
-    })
     nuxt.hook('nitro:init', (nitro) => {
+      // Nuxt adds `/index.html` only on static (generate) builds; a plain `nuxt build` that prerenders `/` keeps it.
       if (!nitro.options.static) return
+      nitro.options.prerender.ignore = [...(nitro.options.prerender.ignore || []), (path: string) => path === '/']
       nitro.hooks.hook('prerender:done', () => {
         const bad = findBrokenHtml(nitro.options.output.publicDir)
         if (bad.length) throw new Error(`nuxt-base spa-generate: broken HTML after prerender (t1855)\n  ${bad.join('\n  ')}`)

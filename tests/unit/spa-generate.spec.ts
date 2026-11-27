@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { findBrokenHtml, isCompleteHtml } from '../../modules/spa-generate'
@@ -31,4 +34,40 @@ describe('findBrokenHtml', () => {
   it('flags a torn nested page', () => expect(findBrokenHtml(make({ 'index.html': doc, 'a/index.html': torn }))).toEqual([join(dir, 'a/index.html')]))
   it('flags a missing root index.html', () => expect(findBrokenHtml(make({ '200.html': doc }))).toEqual([join(dir, 'index.html (missing)')]))
   it('skips _nuxt assets', () => expect(findBrokenHtml(make({ 'index.html': doc, '_nuxt/x.html': 'partial' }))).toEqual([]))
+})
+
+// Real `nuxt generate` of the playground (ssr:false via the layer): the module must drop `/` and its check must fail
+// the build on a torn prerendered file. Tests in a file run serially (both share playground/.nuxt).
+describe('nuxt generate on the playground', () => {
+  const REPO = fileURLToPath(new URL('../..', import.meta.url))
+  const generate = (out: string, env: Record<string, string> = {}) => {
+    const r = spawnSync('npx', ['nuxt', 'generate', 'playground'], {
+      cwd: REPO,
+      encoding: 'utf8',
+      timeout: 110_000,
+      killSignal: 'SIGKILL',
+      // the outer run's VITEST/TEST/NODE_ENV make the nuxt CLI log as a test run (no per-route lines)
+      env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !['TEST', 'NODE_ENV', 'FORCE_COLOR'].includes(k))), NO_COLOR: '1', NUXT_BASE_GENERATE_OUT: out, ...env },
+    })
+    return { status: r.status, log: stripVTControlCharacters(`${r.stdout}\n${r.stderr}`) }
+  }
+  let out = ''
+  afterEach(() => rmSync(out, { recursive: true, force: true }))
+
+  it('prerenders /index.html but not /, and every HTML file is complete', () => {
+    out = mkdtempSync(join(tmpdir(), 'nuxt-base-generate-'))
+    const r = generate(out)
+    expect(r.status, r.log).toBe(0)
+    expect(r.log).toMatch(/├─ \/index\.html/)
+    expect(r.log).not.toMatch(/├─ \/ \(/)
+    expect(findBrokenHtml(join(out, 'public'))).toEqual([])
+  }, 120_000)
+
+  it('fails the generate and names the file when a prerendered page is torn', () => {
+    out = mkdtempSync(join(tmpdir(), 'nuxt-base-generate-'))
+    const r = generate(out, { NUXT_BASE_TORN_PROBE: '1' })
+    expect(r.status).not.toBe(0)
+    expect(r.log).toContain('broken HTML after prerender')
+    expect(r.log).toContain(join(out, 'public', '200.html'))
+  }, 120_000)
 })
