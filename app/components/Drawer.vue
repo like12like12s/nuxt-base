@@ -49,7 +49,7 @@ onUnmounted(() => { document.removeEventListener('keydown', onKey); document.bod
 <template>
   <Teleport to="body">
     <div v-if="modelValue" class="fixed inset-0 z-50">
-      <div class="absolute inset-0 bg-zinc-950/50 backdrop-blur-sm" @click="close" />
+      <div class="absolute inset-0 bg-zinc-950/50 backdrop-blur-xs" @click="close" />
       <div
         ref="panel" role="dialog" aria-modal="true" :aria-label="label"
         class="absolute flex max-h-[85vh] flex-col border shadow-lg"
