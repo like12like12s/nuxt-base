@@ -11,6 +11,8 @@ import EmptyState from '../../app/components/EmptyState.vue'
 import LoadingState from '../../app/components/LoadingState.vue'
 import ConfirmModal from '../../app/components/ConfirmModal.vue'
 import Select from '../../app/components/Select.vue'
+import Input from '../../app/components/Input.vue'
+import Field from '../../app/components/Field.vue'
 import { NB_LABELS, NB_LABELS_KEY, resolveLabels } from '../../app/composables/useLabels'
 
 describe('Btn', () => {
@@ -364,6 +366,35 @@ describe('Select (t2108: label -> aria-label, compact size)', () => {
     const w = await mountSuspended(Select, { props: { modelValue: 'a' }, slots: { default: () => [h('option', { value: 'a' }, 'a'), h('option', { value: 'b' }, 'b')] } })
     await w.find('select').setValue('b')
     expect(w.emitted('update:modelValue')![0]).toEqual(['b'])
+  })
+})
+
+describe('Input (t2153: min/max pass-through + month type) / Field (t2153: error line)', () => {
+  it('Input: min/max land as native attributes and are omitted without props', async () => {
+    const bounded = await mountSuspended(Input, { props: { modelValue: '5', type: 'number', min: 1, max: 99 } })
+    expect(bounded.find('input').attributes('type')).toBe('number')
+    expect(bounded.find('input').attributes('min')).toBe('1')
+    expect(bounded.find('input').attributes('max')).toBe('99')
+    const bare = await mountSuspended(Input, { props: { modelValue: 'x' } })
+    expect(bare.find('input').attributes('min')).toBeUndefined()
+    expect(bare.find('input').attributes('max')).toBeUndefined()
+  })
+  it('Input: type=month is allowed and emits update:modelValue on input', async () => {
+    const w = await mountSuspended(Input, { props: { modelValue: '2026-11', type: 'month', max: '2026-11' } })
+    expect(w.find('input').attributes('type')).toBe('month')
+    expect(w.find('input').attributes('max')).toBe('2026-11')
+    await w.find('input').setValue('2026-10')
+    expect(w.emitted('update:modelValue')![0]).toEqual(['2026-10'])
+  })
+  it('Field: the label wraps the control, and error renders a red line only when given', async () => {
+    const plain = await mountSuspended(Field, { props: { label: 'เดือนละ' }, slots: { default: () => [h(Input, { props: { modelValue: '1', type: 'number' } })] } })
+    const label = plain.find('label')
+    expect(label.exists()).toBe(true)
+    expect(label.find('input').exists()).toBe(true) // a11y: control inside its label (t192)
+    expect(plain.findAll('p').some(p => p.classes().includes('text-red-400'))).toBe(false)
+    const bad = await mountSuspended(Field, { props: { label: 'เดือนละ', error: 'ต้องมากกว่า 0' }, slots: { default: () => [h(Input, { props: { modelValue: '0', type: 'number' } })] } })
+    expect(bad.find('label').text()).toContain('ต้องมากกว่า 0')
+    expect(bad.findAll('p').some(p => p.classes().includes('text-red-400'))).toBe(true)
   })
 })
 
