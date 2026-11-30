@@ -15,6 +15,10 @@
 <script setup lang="ts">
 // theme 'dark' (default) = internal tools, always dark. theme 'auto' = light + `dark:` variants for public sites (ported from price-compare, t760).
 // `to` renders NuxtLink (Nuxt only), `href` renders <a>, otherwise <button>.
+// explicit vue imports: this file is mirrored to ~/.dev-mem/templates/components for non-Nuxt Vue consumers,
+// where Nuxt auto-imports do not exist — a byte-identical copy must run in plain Vite too (t2109).
+import { computed, resolveComponent } from 'vue'
+
 const props = withDefaults(defineProps<{
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
   size?: 'sm' | 'md' | 'lg'
