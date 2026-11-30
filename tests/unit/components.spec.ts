@@ -263,6 +263,24 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     expect(tip.text()).toBe('More actions')
   })
 
+  it('Dropdown: a custom #trigger (visible text / own tooltip) skips the Tooltip wrapper', async () => {
+    const w = await mountSuspended(Dropdown, { props: { label: 'More actions' }, slots: { default: () => h('div', 'item'), trigger: () => h('span', 'Actions ▾') } })
+    expect(w.find('[role="tooltip"]').exists()).toBe(false)
+    expect(w.text()).toContain('Actions ▾')
+    expect(w.find('button').attributes('aria-expanded')).toBe('false')
+  })
+
+  it('Dropdown: opening the menu hides the trigger tooltip (aria-expanded reaches the Tooltip observer)', async () => {
+    const w = await mountSuspended(Dropdown, { props: { label: 'More actions' }, slots: { default: () => h('div', 'item') } })
+    const tip = w.find('[role="tooltip"]')
+    expect(tip.classes()).not.toContain('!opacity-0')
+    await w.find('button').trigger('click')
+    expect(w.find('button').attributes('aria-expanded')).toBe('true')
+    await new Promise(r => setTimeout(r, 25))
+    await nextTick()
+    expect(tip.classes()).toContain('!opacity-0')
+  })
+
   it('IconButton: label becomes aria-label + title + the tooltip, with no visible text', async () => {
     const w = await mountSuspended(IconButton, { props: { label: 'ลบ' }, slots: { default: () => 'svg' } })
     const btn = w.find('button')
