@@ -297,6 +297,8 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     expect(w.find('[role="tooltip"]').text()).toBe('ลบ')
     const a = await mountSuspended(IconButton, { props: { label: 'Open', href: 'https://x' }, attrs: { title: 'stray' }, slots: { default: () => 'x' } })
     expect(a.find('a').attributes('title')).toBeUndefined()
+    const n = await mountSuspended(IconButton, { props: { label: 'Docs', to: '/x' }, attrs: { title: 'stray' }, slots: { default: () => 'x' } })
+    expect(n.find('a').attributes('title')).toBeUndefined()
   })
 
   it('IconButton: variant/size/disabled and href link form', async () => {
