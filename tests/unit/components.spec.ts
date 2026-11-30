@@ -10,6 +10,7 @@ import ErrorState from '../../app/components/ErrorState.vue'
 import EmptyState from '../../app/components/EmptyState.vue'
 import LoadingState from '../../app/components/LoadingState.vue'
 import ConfirmModal from '../../app/components/ConfirmModal.vue'
+import Dropdown from '../../app/components/Dropdown.vue'
 import Select from '../../app/components/Select.vue'
 import Input from '../../app/components/Input.vue'
 import Field from '../../app/components/Field.vue'
@@ -242,6 +243,24 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     await new Promise(r => setTimeout(r, 25))
     await nextTick()
     expect(w.find('[role="tooltip"]').classes()).not.toContain('!opacity-0')
+  })
+
+  it('Tooltip: long labels wrap within a capped width instead of overflowing the viewport (t1325)', async () => {
+    const w = await mountSuspended(Tooltip, { props: { label: '/a/very/long/file/path/that/would/overflow.png' }, slots: { default: () => '×' } })
+    const tip = w.find('[role="tooltip"]')
+    expect(tip.classes()).toContain('max-w-[min(20rem,calc(100vw-16px))]')
+    expect(tip.classes()).toContain('break-words')
+    expect(tip.classes()).not.toContain('whitespace-nowrap')
+  })
+
+  it('Dropdown: the icon-only trigger carries a real Tooltip and aria-label, not a native title (t1308, t2151)', async () => {
+    const w = await mountSuspended(Dropdown, { props: { label: 'More actions' }, slots: { default: () => h('div', 'item') } })
+    const btn = w.find('button')
+    expect(btn.attributes('aria-label')).toBe('More actions')
+    expect(btn.attributes('title')).toBeUndefined() // native title double-bubbles on top of the Tooltip
+    const tip = w.find('[role="tooltip"]')
+    expect(tip.exists()).toBe(true)
+    expect(tip.text()).toBe('More actions')
   })
 
   it('IconButton: label becomes aria-label + title + the tooltip, with no visible text', async () => {

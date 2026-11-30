@@ -9,6 +9,8 @@
 // computed on mount, not only on hover, so the resting box lens audits is the clamped one.
 // The vertical axis is clamped too: a trigger sitting at/below the fold (long lists) would
 // otherwise leave its resting bubble hanging past the bottom edge (t1329, intzone manage rows).
+// Width is capped at min(20rem, viewport - 16px) and long labels (file paths) wrap, so the clamp
+// above always has room — a nowrap bubble wider than a phone screen cannot be clamped (t1325, pilot).
 // Hides itself while the trigger's own menu is open (aria-expanded="true" on the trigger,
 // e.g. a dropdown button) so the bubble never sits on top of the open menu.
 const props = withDefaults(defineProps<{ label: string; side?: 'top' | 'bottom' }>(), { side: 'top' })
@@ -71,7 +73,7 @@ onUnmounted(() => {
     <span
       ref="tip"
       role="tooltip"
-      class="pointer-events-none absolute z-50 whitespace-nowrap rounded-md bg-zinc-100 px-2 py-1 text-[11px] font-medium text-zinc-900 shadow-lg transition-opacity duration-100 motion-reduce:transition-none"
+      class="pointer-events-none absolute z-50 w-max max-w-[min(20rem,calc(100vw-16px))] break-words rounded-md bg-zinc-100 px-2 py-1 text-[11px] font-medium text-zinc-900 shadow-lg transition-opacity duration-100 motion-reduce:transition-none"
       :class="[
         // centred by CSS until measured; once `left` is set it is the bubble's final offset from the
         // trigger — keeping -translate-x-1/2 on top shifted every clamped bubble left by half its width (t1322)

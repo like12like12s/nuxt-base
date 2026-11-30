@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2151 — Tooltip: wrap long labels · Dropdown: tooltip-wrapped trigger (unreleased)
+- Tooltip (layer + mirror): bubble `whitespace-nowrap` → `w-max max-w-[min(20rem,calc(100vw-16px))] break-words` — ported back from pilot (t1325): a nowrap bubble wider than a phone screen cannot be clamped, long labels (file paths) ran off the viewport.
+- Dropdown (layer + mirror): icon-only trigger wrapped in `Tooltip :label` and the native `:title` dropped — t1308 (icon-only controls need tooltip + aria-label); native title covers neither touch nor focus and double-bubbles on top of the real tooltip. Ported back from pilot's local copy (kit-drift t2151 layer-first).
+- Both additive for consumers on a pinned tag (nothing changes until the next release) · mirror consumers get them on the next copy. Unit +2 (wrap classes, trigger tooltip/no-title). `npm run gate` green (672 unit, templates 26 in sync). No version bump yet — release with the next batch.
+
 ### t2153 — Input: min/max + month type · Field: error prop (v0.5.9)
 - Input (canonical, layer + template mirror): optional `min`/`max` props pass through to the native attribute (number bounds, month ceilings) + `'month'` added to the type union — ported back from dcasim's copy (month pickers for DCA start/end, `:max` = current month, `min=1` on the amount), kit-drift t2153 layer-first.
 - Field (canonical, layer + template mirror): optional `error` prop renders an inline red validation line under the control (`text-xs text-red-400 mt-1`) — same prop dcasim's copy carried; fits inside the label-wrap structure from t192.
