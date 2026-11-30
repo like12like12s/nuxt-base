@@ -10,6 +10,7 @@ import ErrorState from '../../app/components/ErrorState.vue'
 import EmptyState from '../../app/components/EmptyState.vue'
 import LoadingState from '../../app/components/LoadingState.vue'
 import ConfirmModal from '../../app/components/ConfirmModal.vue'
+import Select from '../../app/components/Select.vue'
 import { NB_LABELS, NB_LABELS_KEY, resolveLabels } from '../../app/composables/useLabels'
 
 describe('Btn', () => {
@@ -335,6 +336,34 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     expect(w.find('button').attributes('aria-expanded')).toBe('true')
     await new Promise((r) => setTimeout(r, 0)) // Tooltip's MutationObserver callback
     expect(tip().classes()).toContain('!opacity-0')
+  })
+})
+
+describe('Select (t2108: label -> aria-label, compact size)', () => {
+  it('passes label as aria-label and omits the attribute without one', async () => {
+    const withLabel = await mountSuspended(Select, { props: { modelValue: 'a', label: 'project' }, slots: { default: () => [h('option', { value: 'a' }, 'a')] } })
+    expect(withLabel.find('select').attributes('aria-label')).toBe('project')
+    const bare = await mountSuspended(Select, { props: { modelValue: 'a' }, slots: { default: () => [h('option', { value: 'a' }, 'a')] } })
+    expect(bare.find('select').attributes('aria-label')).toBeUndefined()
+  })
+  it('md by default; sm compacts the metrics only — surface and border stay the layer standard', async () => {
+    const md = await mountSuspended(Select, { props: { modelValue: 'a' }, slots: { default: () => [h('option', { value: 'a' }, 'a')] } })
+    const mdClasses = md.find('select').classes()
+    expect(mdClasses).toContain('px-3')
+    expect(mdClasses).toContain('text-sm')
+    expect(md.find('svg').classes()).toContain('right-2.5')
+    const sm = await mountSuspended(Select, { props: { modelValue: 'a', size: 'sm' }, slots: { default: () => [h('option', { value: 'a' }, 'a')] } })
+    const smClasses = sm.find('select').classes()
+    expect(smClasses).toContain('px-2.5')
+    expect(smClasses).toContain('text-xs')
+    expect(smClasses).toContain('bg-zinc-800') // same surface as md — size is geometry only
+    expect(smClasses).not.toContain('text-sm')
+    expect(sm.find('svg').classes()).toContain('right-2')
+  })
+  it('emits update:modelValue on change', async () => {
+    const w = await mountSuspended(Select, { props: { modelValue: 'a' }, slots: { default: () => [h('option', { value: 'a' }, 'a'), h('option', { value: 'b' }, 'b')] } })
+    await w.find('select').setValue('b')
+    expect(w.emitted('update:modelValue')![0]).toEqual(['b'])
   })
 })
 
