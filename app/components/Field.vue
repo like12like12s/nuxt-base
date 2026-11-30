@@ -4,9 +4,11 @@
     <span v-if="label" class="text-sm text-zinc-300 block mb-1">{{ label }}</span>
     <p v-if="desc" class="text-xs text-zinc-400 mb-2">{{ desc }}</p>
     <slot />
+    <p v-if="error" class="text-xs text-red-400 mt-1">{{ error }}</p>
   </label>
 </template>
 
 <script setup lang="ts">
-defineProps<{ label?: string; desc?: string }>()
+// error = inline validation message under the control — ported back from dcasim (t2153).
+defineProps<{ label?: string; desc?: string; error?: string }>()
 </script>
