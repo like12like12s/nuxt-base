@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2109 — Btn: explicit vue imports so mirror copies run in plain Vite (v0.5.8)
+- Btn (canonical, layer + template mirror): `import { computed, resolveComponent } from 'vue'` added before first use. The mirror `~/.dev-mem/templates/components` exists for non-Nuxt Vue consumers (kit-drift re-syncs their copies byte-identical, e.g. bench-llm t2109), and a copy relying on Nuxt auto-imports throws `computed is not defined` in plain Vite (no unplugin-auto-import there). Explicit imports are a no-op in Nuxt — one file serves both worlds. `npm run gate` green (667 unit, templates 26 in sync) · `test:smoke` 4/4.
+- Version 0.5.7 → 0.5.8 (package.json + `kit/runtime/api/kit-version.ts`), tag v0.5.8.
+- Scope: only Btn among the mirror files needed it for bench-llm's 7 copies; other mirror components using auto-import-only identifiers (e.g. IconButton, Dropdown, Tooltip) stay as-is until a plain-Vue consumer actually copies them — left as a note, not swept speculatively.
+
 ### t2108 — Select: label → aria-label + compact size sm (v0.5.7)
 - Select (canonical, layer + template mirror): optional `label` renders as `aria-label` — for selects with no visible `<label>` next to them (filter bars); optional `size: 'sm' | 'md'` (default md) compacts the metrics only (`px-2.5 py-1 pr-7 text-xs`, chevron `right-2`) — surface/border stay the layer standard, so sm next to md inputs does not invent a second surface. +3 unit tests (aria passthrough + absence, sm/md classes, update:modelValue emit). `npm run gate` green (667 unit, templates 26 in sync) · `test:smoke` 4/4.
 - Version 0.5.6 → 0.5.7 (package.json + `kit/runtime/api/kit-version.ts`), tag v0.5.7.
