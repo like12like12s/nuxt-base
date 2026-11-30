@@ -41,7 +41,9 @@ Measured: a consumer build with the peers installed takes ~6 s. `[ 'github:…',
 - **Icon-only controls** (t1308): every icon-only button/link shows a tooltip on hover AND keyboard focus and carries a
   matching `aria-label` — native `title=` alone is not enough. Use `<IconButton label="…">` (label required → aria-label
   + tooltip; no native `title` — it would double-bubble next to the tooltip, and a passed-through `title` is dropped) or
-  wrap any trigger in `<Tooltip label="…">`.
+  wrap any trigger in `<Tooltip label="…">`. A `<Dropdown>` custom `#trigger` skips the Tooltip wrapper, so it owns its
+  own accessible name: visible text needs nothing, icon-only slot content must pass `label` (no `label` → no `aria-label`
+  at all, the visible slot text is the name — WCAG 2.5.3).
 - **Patterns**: `<AsyncState :pending :error :empty :retry :has-data>` enforces loading → error → empty → content and never
   flashes an empty state while pending. `EmptyState` = title + what to do + CTA slot. `ErrorState` = what failed + real
   message + retry. `app/error.vue` default error page.

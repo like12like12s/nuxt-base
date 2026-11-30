@@ -270,6 +270,30 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     expect(w.find('button').attributes('aria-expanded')).toBe('false')
   })
 
+  it('Dropdown: custom #trigger without an explicit label gets no aria-label — the visible slot text is the accessible name (t2166, WCAG 2.5.3)', async () => {
+    const w = await mountSuspended(Dropdown, { slots: { default: () => h('div', 'item'), trigger: () => h('span', 'Actions ▾') } })
+    expect(w.find('button').attributes('aria-label')).toBeUndefined() // a 'More actions' default would fight the visible text
+    expect(w.text()).toContain('Actions ▾')
+  })
+
+  it('Dropdown: custom #trigger with an explicitly passed label keeps it as aria-label (icon-only slot content etc.)', async () => {
+    const w = await mountSuspended(Dropdown, { props: { label: 'ตัวเลือก' }, slots: { default: () => h('div', 'item'), trigger: () => h('span', '☰') } })
+    expect(w.find('button').attributes('aria-label')).toBe('ตัวเลือก')
+  })
+
+  it('Dropdown: the icon-only trigger keeps its More-actions default when no label is passed', async () => {
+    const w = await mountSuspended(Dropdown, { slots: { default: () => h('div', 'item') } })
+    expect(w.find('button').attributes('aria-label')).toBe('More actions')
+    expect(w.find('[role="tooltip"]').text()).toBe('More actions')
+  })
+
+  it('Dropdown: an explicit label drives both the icon-only aria-label and the tooltip from one source (t1308)', async () => {
+    // non-default value: a divergence between the two bindings must not hide behind the fallback
+    const w = await mountSuspended(Dropdown, { props: { label: 'เมนู' }, slots: { default: () => h('div', 'item') } })
+    expect(w.find('button').attributes('aria-label')).toBe('เมนู')
+    expect(w.find('[role="tooltip"]').text()).toBe('เมนู')
+  })
+
   it('Dropdown: opening the menu hides the trigger tooltip (aria-expanded reaches the Tooltip observer)', async () => {
     const w = await mountSuspended(Dropdown, { props: { label: 'More actions' }, slots: { default: () => h('div', 'item') } })
     const tip = w.find('[role="tooltip"]')

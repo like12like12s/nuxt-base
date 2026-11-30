@@ -3,8 +3,12 @@
 // The default icon-only trigger is wrapped in Tooltip + aria-label (t1308, ported back from pilot t2151) — no native
 // title=, which covers neither touch nor focus and would double-bubble on top of the real tooltip. A custom #trigger
 // (visible text, or a control that brings its own tooltip) skips the wrapper: the bubble is for the icon-only form only.
+// t2166: `label` has no prop default — the 'More actions' default applies to the icon-only trigger only. On a custom
+// #trigger an implicit default would become the accessible name next to the visible slot text (WCAG 2.5.3 Label-in-Name),
+// so aria-label binds only when the consumer passed `label` explicitly.
 // Items go in the default slot; call `close()` from the slot after an action. Esc and outside-tap close it.
-withDefaults(defineProps<{ align?: 'left' | 'right'; label?: string }>(), { align: 'right', label: 'More actions' })
+const props = withDefaults(defineProps<{ align?: 'left' | 'right'; label?: string }>(), { align: 'right' })
+const triggerLabel = computed(() => props.label ?? 'More actions')
 
 const open = ref(false)
 const el = ref<HTMLElement>()
@@ -19,10 +23,10 @@ onUnmounted(() => { document.removeEventListener('click', onClickOutside); docum
 
 <template>
   <div ref="el" class="relative">
-    <Tooltip v-if="!$slots.trigger" :label="label">
+    <Tooltip v-if="!$slots.trigger" :label="triggerLabel">
       <button
         type="button"
-        :aria-label="label"
+        :aria-label="triggerLabel"
         :aria-expanded="open"
         class="inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg px-2 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
         :class="open && 'bg-zinc-800 text-zinc-100'"
