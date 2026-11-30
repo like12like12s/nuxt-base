@@ -2,6 +2,8 @@
 // IconButton — icon-only action button (copy/edit/delete/close...). `label` is REQUIRED and becomes
 // both the accessible name (aria-label) and the hover/focus tooltip (via Tooltip) — rule t1308:
 // native title= alone is not enough, and an icon without a name is a guess.
+// No native title= anywhere: the Tooltip wrapper always renders, so a title would double-bubble
+// on top of it (t2163) — the component strips even a consumer-passed title for the same reason.
 // `to` renders NuxtLink (Nuxt only), `href` renders <a>, otherwise <button>.
 // `target`/`rel` pass through to the link forms (external new-tab icon links: target="_blank");
 // target=_blank without an explicit rel defaults to noopener noreferrer (tabnabbing).
@@ -13,7 +15,9 @@
 defineOptions({ inheritAttrs: false })
 const attrs = useAttrs()
 const controlAttrs = computed(() => {
-  const { class: _c, style: _s, ...rest } = attrs
+  // class/style stay on the wrapper; title is dropped — a native tooltip next to the Tooltip
+  // bubble is the double bubble t2163 removed, whoever set it
+  const { class: _c, style: _s, title: _t, ...rest } = attrs
   return rest
 })
 
@@ -56,7 +60,6 @@ const sizes = {
       :type="!to && !href ? type : undefined"
       :disabled="!to && !href ? disabled : undefined"
       :aria-label="label"
-      :title="label"
       :class="[variants[variant], sizes[size]]"
       class="inline-flex shrink-0 items-center justify-center rounded-lg transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:pointer-events-none disabled:opacity-50"
     >

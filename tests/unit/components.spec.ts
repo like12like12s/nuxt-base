@@ -281,14 +281,22 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     expect(tip.classes()).toContain('!opacity-0')
   })
 
-  it('IconButton: label becomes aria-label + title + the tooltip, with no visible text', async () => {
+  it('IconButton: label becomes aria-label + the tooltip, with no visible text', async () => {
     const w = await mountSuspended(IconButton, { props: { label: 'ลบ' }, slots: { default: () => 'svg' } })
     const btn = w.find('button')
     expect(btn.attributes('aria-label')).toBe('ลบ')
-    expect(btn.attributes('title')).toBe('ลบ')
     expect(btn.attributes('type')).toBe('button')
     expect(btn.text()).toBe('svg') // only the icon slot — no stray visible label
     expect(w.find('[role="tooltip"]').text()).toBe('ลบ')
+  })
+
+  it('IconButton: no native title next to the Tooltip bubble (t2163 double bubble) — not even a consumer-passed one', async () => {
+    const w = await mountSuspended(IconButton, { props: { label: 'ลบ' }, attrs: { title: 'stray' }, slots: { default: () => 'x' } })
+    expect(w.find('button').attributes('title')).toBeUndefined()
+    // the bubble still carries the label — the accessible name and the visible hint stay one source
+    expect(w.find('[role="tooltip"]').text()).toBe('ลบ')
+    const a = await mountSuspended(IconButton, { props: { label: 'Open', href: 'https://x' }, attrs: { title: 'stray' }, slots: { default: () => 'x' } })
+    expect(a.find('a').attributes('title')).toBeUndefined()
   })
 
   it('IconButton: variant/size/disabled and href link form', async () => {
