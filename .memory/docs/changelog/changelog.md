@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2153 — Input: min/max + month type · Field: error prop (v0.5.9)
+- Input (canonical, layer + template mirror): optional `min`/`max` props pass through to the native attribute (number bounds, month ceilings) + `'month'` added to the type union — ported back from dcasim's copy (month pickers for DCA start/end, `:max` = current month, `min=1` on the amount), kit-drift t2153 layer-first.
+- Field (canonical, layer + template mirror): optional `error` prop renders an inline red validation line under the control (`text-xs text-red-400 mt-1`) — same prop dcasim's copy carried; fits inside the label-wrap structure from t192.
+- Both additive (optional props, absent = unchanged markup) → no consumer action. `npm run gate` green (667 unit, templates 26 in sync) · `test:smoke` 4/4.
+- Version 0.5.8 → 0.5.9 (package.json + `kit/runtime/api/kit-version.ts`), tag v0.5.9.
+
 ### t2109 — Btn: explicit vue imports so mirror copies run in plain Vite (v0.5.8)
 - Btn (canonical, layer + template mirror): `import { computed, resolveComponent } from 'vue'` added before first use. The mirror `~/.dev-mem/templates/components` exists for non-Nuxt Vue consumers (kit-drift re-syncs their copies byte-identical, e.g. bench-llm t2109), and a copy relying on Nuxt auto-imports throws `computed is not defined` in plain Vite (no unplugin-auto-import there). Explicit imports are a no-op in Nuxt — one file serves both worlds. `npm run gate` green (667 unit, templates 26 in sync) · `test:smoke` 4/4.
 - Version 0.5.7 → 0.5.8 (package.json + `kit/runtime/api/kit-version.ts`), tag v0.5.8.
