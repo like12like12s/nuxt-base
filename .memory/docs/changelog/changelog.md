@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2108 — Select: label → aria-label + compact size sm (v0.5.7)
+- Select (canonical, layer + template mirror): optional `label` renders as `aria-label` — for selects with no visible `<label>` next to them (filter bars); optional `size: 'sm' | 'md'` (default md) compacts the metrics only (`px-2.5 py-1 pr-7 text-xs`, chevron `right-2`) — surface/border stay the layer standard, so sm next to md inputs does not invent a second surface. +3 unit tests (aria passthrough + absence, sm/md classes, update:modelValue emit). `npm run gate` green (667 unit, templates 26 in sync) · `test:smoke` 4/4.
+- Version 0.5.6 → 0.5.7 (package.json + `kit/runtime/api/kit-version.ts`), tag v0.5.7.
+- Origin (kit-drift t2108, agent-monitor): two copy-holders had converged on the same change — agent-monitor's Select copy carried `label` + compact metrics, pilot's fork had grown `size: 'sm' | 'md'` — so per the drift guidance the change worth keeping went into the layer first, then agent-monitor re-synced its copy byte-identical (and renamed its independent QuickChat → AiChat). Optional props only, existing tags unchanged → no consumer action.
+
 ### t1919 — kit gate flaky at 'container: /version … builtAt'
 - Cause: not readiness. /version answered with builtAt 66 min old: the stamp (dist/build-time.txt) is written in a cached build layer, so an identical app built by an earlier gate run keeps that earlier time (correct product behaviour); the gate asserted age < 1h.
 - Fix: the gate compares /version builtAt with the stamp inside the running image (docker exec cat) + not in the future. Dockerfile/runtime unchanged. Sweep: no other clock-age assert in kit-gate.mjs.
