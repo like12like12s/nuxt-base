@@ -306,8 +306,15 @@ describe('new — deploy presets and CI', () => {
     expect(read(dir, 'nuxt.config.ts')).toContain(`nitro: { preset: 'cloudflare-pages' },`)
     const pkg = JSON.parse(read(dir, 'package.json'))
     expect(pkg.devDependencies.wrangler).toBeTruthy()
-    // ws >= 8.23.0 is the fixed line; miniflare (every release) still pins 8.21.0.
-    expect(pkg.overrides['miniflare']).toEqual({ ws: '^8.23.0' })
+    // ws >= 8.23.0 is the fixed line; miniflare (every release) still pins 8.21.0. The preset adds to the kind's
+    // entries (mergePackage unions `overrides` one level deep) — the tar pin must survive into a cf-pages app.
+    expect(pkg.overrides).toEqual({
+      editorconfig: { minimatch: '^11.0.8' },
+      'readdir-glob': { minimatch: '^11.0.8' },
+      'js-beautify': { glob: '^14.0.6' },
+      '@mapbox/node-pre-gyp': { tar: '^8.0.5' },
+      miniflare: { ws: '^8.23.0' },
+    })
     expect(pkg.scripts.deploy).toContain('wrangler pages deploy dist --project-name demo-app')
     expect(read(dir, '.memory/docs/guides/usage.md')).toContain('Cloudflare Pages')
   })

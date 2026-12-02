@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { KIT_ROOT, cleanup, cli, cloneKit, git, gitKit, read, setKitVersion, tmp } from './helpers'
 // @ts-expect-error plain ESM, no types
-import { compareVersions, parseUpgrading } from '../lib/upgrading.mjs'
+import { compareVersions, parseUpgrading, upgradeNotes } from '../lib/upgrading.mjs'
 
 afterAll(cleanup)
 
@@ -177,6 +177,17 @@ describe('UPGRADING.md and the notes `update` prints', () => {
     expect(first.items.length).toBeGreaterThanOrEqual(5)
     for (const topic of ["api.use('*', auth.middleware)", 'NUXT_PUBLIC_SITE_URL', 'liveName', 'container_name', '.lock.<n>']) expect(first.items.join('\n')).toContain(topic)
     for (const item of first.items) expect(item.length, item).toBeGreaterThan(40)
+  })
+
+  // t2290: a by-hand fix for an app-owned file has to reach the projects that already exist. `update` prints only
+  // the sections whose <from> is at or above the project's version, so a note for every live project sits under the
+  // newest release — under an old `-> next` heading a project past that version never sees it again.
+  it('an app-owned package.json fix is in a section every live project crosses', () => {
+    const kitVersion = JSON.parse(readFileSync(join(KIT_ROOT, '..', 'package.json'), 'utf8')).version
+    for (const at of ['0.1.0', '0.4.0', '0.4.1', kitVersion]) {
+      const notes = upgradeNotes({ root: KIT_ROOT, version: kitVersion }, at, true).map((s: any) => s.items.join('\n')).join('\n')
+      expect(notes, at).toContain('"@mapbox/node-pre-gyp": { "tar": "^8.0.5" }')
+    }
   })
 
   // fix4 B: the reference app's 0.2.0 -> 0.3.0 update needed things the section did not say, and two notes sent the
