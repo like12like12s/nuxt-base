@@ -487,9 +487,11 @@ moderate or higher (a step of the kit gate, per directory with a lockfile; `--no
 advisory service is unreachable). Where the fix is only in a transitive dependency whose parent has not released it,
 the UI's `package.json` carries a narrow `overrides` entry (today: `minimatch` under `editorconfig` / `readdir-glob`,
 `glob` under `js-beautify`, `tar` 8 under `@mapbox/node-pre-gyp` — every 7.x is inside the node-tar advisory range and
-node-pre-gyp's latest still asks for `^7.4.0`; 8 needs node >=22, the UI already requires >=24; with the cf-pages
-preset also `ws` >= 8.23.0 under `miniflare`, which pins 8.21.0) — drop an entry as soon as the parent's own range
-reaches the fixed version.
+node-pre-gyp's latest still asks for `^7.4.0`; with the cf-pages preset also `ws` >= 8.23.0 under `miniflare`, which
+pins 8.21.0) — drop an entry as soon as the parent's own range reaches the fixed version. Know what the `tar` entry
+costs: tar 8 is a promise / web-stream API, so node-pre-gyp's own `install` and `package` commands (node streams,
+callbacks) do not run under it. Nothing in a Nuxt build calls them — `@vercel/nft` only asks node-pre-gyp to `find()`
+a prebuilt binary, which never touches `tar`, and that is the path the kit gate's builds exercise.
 Static-analysis findings in locked files are fixed in the kit, or suppressed on the line with the reason next to it
 (`// nosemgrep: <rule id>`): an app cannot edit a locked file, so a finding there is the kit's to answer.
 

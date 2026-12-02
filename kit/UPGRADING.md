@@ -21,7 +21,8 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
 - `package.json` of the UI (`ui/package.json` in a fullstack app): add `"@mapbox/node-pre-gyp": { "tar": "^8.0.5" }`
   to `overrides` (merge it with the entries you already have, if any), then `npm install` — the node-tar advisories
   cover every `tar` 7.x, and `@mapbox/node-pre-gyp` has no release on 8 yet, so `npm audit` (the project's `gate:ci`
-  at high) fails on a fresh install until then.
+  at high) fails on a fresh install until then. The entry is for the audit: under tar 8 `node-pre-gyp install` /
+  `package` do not run (tar 8 is a promise / web-stream API) — a Nuxt build never calls them.
 - `package.json` of a `nuxt-app` project with the `cf-pages` preset: also add `"miniflare": { "ws": "^8.23.0" }` to
   `overrides`, then `npm install` — the `ws` advisory (high) covers everything below 8.23.0 and `miniflare`, which
   `wrangler` brings in, pins 8.21.0.
