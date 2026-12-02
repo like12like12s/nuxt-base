@@ -18,6 +18,13 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
 
 ## 0.4.0 -> next
 
+- `package.json` of the UI (`ui/package.json` in a fullstack app): add `"@mapbox/node-pre-gyp": { "tar": "^8.0.5" }`
+  to `overrides` (merge it with the entries you already have, if any), then `npm install` — the node-tar advisories
+  cover every `tar` 7.x, and `@mapbox/node-pre-gyp` has no release on 8 yet, so `npm audit` (the project's `gate:ci`
+  at high) fails on a fresh install until then.
+- `package.json` of a `nuxt-app` project with the `cf-pages` preset: also add `"miniflare": { "ws": "^8.23.0" }` to
+  `overrides`, then `npm install` — the `ws` advisory (high) covers everything below 8.23.0 and `miniflare`, which
+  `wrangler` brings in, pins 8.21.0.
 - `vitest.config.ts` (UI part; `ui/vitest.config.ts` in a fullstack app) — allow the real node_modules dir in Vite's
   `server.fs.allow`, else a run whose node_modules is a symlink to another checkout (ai verify's clean-checkout run)
   fails every nuxt spec with `Cannot find module /@fs/.../@nuxt/test-utils/dist/runtime/entry.mjs` (t1841). Take the

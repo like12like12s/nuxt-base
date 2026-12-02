@@ -486,7 +486,10 @@ with `npm view <pkg> version`, never from memory. A fresh project must have no `
 moderate or higher (a step of the kit gate, per directory with a lockfile; `--no-audit` skips it when the registry's
 advisory service is unreachable). Where the fix is only in a transitive dependency whose parent has not released it,
 the UI's `package.json` carries a narrow `overrides` entry (today: `minimatch` under `editorconfig` / `readdir-glob`,
-`glob` under `js-beautify`) — drop an entry as soon as the parent's own range reaches the fixed version.
+`glob` under `js-beautify`, `tar` 8 under `@mapbox/node-pre-gyp` — every 7.x is inside the node-tar advisory range and
+node-pre-gyp's latest still asks for `^7.4.0`; 8 needs node >=22, the UI already requires >=24; with the cf-pages
+preset also `ws` >= 8.23.0 under `miniflare`, which pins 8.21.0) — drop an entry as soon as the parent's own range
+reaches the fixed version.
 Static-analysis findings in locked files are fixed in the kit, or suppressed on the line with the reason next to it
 (`// nosemgrep: <rule id>`): an app cannot edit a locked file, so a finding there is the kit's to answer.
 

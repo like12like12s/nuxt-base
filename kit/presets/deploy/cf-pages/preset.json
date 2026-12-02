@@ -10,7 +10,8 @@
           "cf:create": "wrangler pages project create {{kit.name}} --production-branch main",
           "deploy": "npm run gate && npm run build && wrangler pages deploy dist --project-name {{kit.name}} --branch main --commit-dirty=true"
         },
-        "devDependencies": { "wrangler": "^4.162.0" }
+        "devDependencies": { "wrangler": "^4.162.0" },
+        "overrides": { "miniflare": { "ws": "^8.23.0" } }
       },
       "nuxtConfig": ["nitro: { preset: 'cloudflare-pages' },"],
       "gitignore": [".wrangler/"],

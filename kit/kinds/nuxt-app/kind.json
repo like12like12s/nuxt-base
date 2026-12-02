@@ -67,6 +67,9 @@
           },
           "js-beautify": {
             "glob": "^14.0.6"
+          },
+          "@mapbox/node-pre-gyp": {
+            "tar": "^8.0.5"
           }
         }
       },
