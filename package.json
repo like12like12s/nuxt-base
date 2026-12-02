@@ -47,6 +47,11 @@
     "vue-tsc": "^3.2.0",
     "zod": "^4.6.7"
   },
+  "overrides": {
+    "@mapbox/node-pre-gyp": {
+      "tar": "^8.0.5"
+    }
+  },
   "allowScripts": {
     "esbuild@0": [
       null,
