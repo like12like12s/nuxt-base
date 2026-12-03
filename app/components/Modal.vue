@@ -1,5 +1,8 @@
 <script setup lang="ts">
 // Dialog shell — shared template (zinc palette since t393). 2026-10-16 t220: Esc closes, scrolls when tall, aria, `wide` like components-react/modal.tsx.
+// explicit vue imports: mirrored to ~/.dev-mem/templates/components for plain-Vite consumers without auto-imports (t2510).
+import { onMounted, onUnmounted } from 'vue'
+
 const props = withDefaults(defineProps<{ modelValue: boolean; wide?: boolean; label?: string }>(), { wide: false })
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
