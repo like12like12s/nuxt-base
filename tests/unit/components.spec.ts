@@ -14,6 +14,7 @@ import Dropdown from '../../app/components/Dropdown.vue'
 import Select from '../../app/components/Select.vue'
 import Input from '../../app/components/Input.vue'
 import Field from '../../app/components/Field.vue'
+import Tabs from '../../app/components/Tabs.vue'
 import { NB_LABELS, NB_LABELS_KEY, resolveLabels } from '../../app/composables/useLabels'
 
 describe('Btn', () => {
@@ -436,6 +437,29 @@ describe('Select (t2108: label -> aria-label, compact size)', () => {
   it('emits update:modelValue on change', async () => {
     const w = await mountSuspended(Select, { props: { modelValue: 'a' }, slots: { default: () => [h('option', { value: 'a' }, 'a'), h('option', { value: 'b' }, 'b')] } })
     await w.find('select').setValue('b')
+    expect(w.emitted('update:modelValue')![0]).toEqual(['b'])
+  })
+})
+
+describe('Tabs (t2110: tablist roles, roving tabindex, arrow keys)', () => {
+  const tabs = [{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }, { label: 'C', value: 'c' }]
+  it('marks the tablist and only the selected tab as a Tab stop', async () => {
+    const w = await mountSuspended(Tabs, { props: { tabs, modelValue: 'b' } })
+    expect(w.find('[role="tablist"]').exists()).toBe(true)
+    const btns = w.findAll('[role="tab"]')
+    expect(btns.map((b) => b.attributes('aria-selected'))).toEqual(['false', 'true', 'false'])
+    expect(btns.map((b) => b.attributes('tabindex'))).toEqual(['-1', '0', '-1'])
+  })
+  it('ArrowRight/ArrowLeft select the next/previous tab and wrap around', async () => {
+    const w = await mountSuspended(Tabs, { props: { tabs, modelValue: 'c' } })
+    await w.findAll('[role="tab"]')[2]!.trigger('keydown', { key: 'ArrowRight' })
+    expect(w.emitted('update:modelValue')![0]).toEqual(['a'])
+    await w.findAll('[role="tab"]')[2]!.trigger('keydown', { key: 'ArrowLeft' })
+    expect(w.emitted('update:modelValue')![1]).toEqual(['b'])
+  })
+  it('click selects', async () => {
+    const w = await mountSuspended(Tabs, { props: { tabs, modelValue: 'a' } })
+    await w.findAll('[role="tab"]')[1]!.trigger('click')
     expect(w.emitted('update:modelValue')![0]).toEqual(['b'])
   })
 })
