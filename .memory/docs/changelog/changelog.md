@@ -4,6 +4,10 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2511 — explicit imports in Tooltip, Dropdown, Drawer, ConfirmModal (template mirror runs in plain Vite)
+- Why: video-agent (Vite SPA, no auto-imports) held 9 copies that differed from the layer only because the layer files relied on Nuxt auto-imports (vue APIs, sibling components). Same fix as t2109 (Btn) / t2510 (Modal): `import { ... } from 'vue'` in Tooltip, Dropdown, Drawer; `import Tooltip from './Tooltip.vue'` in Dropdown; `import Modal/Btn` in ConfirmModal. No behaviour change in Nuxt.
+- Mirror synced (`scripts/sync-templates.sh`, 26 in sync). `npm run gate` green (680 unit) · `test:smoke` 4/4.
+
 ### t2290 — [t2red] nightly T2 @ c273375: kit gate audit red on the 2026-12-01 node-tar + ws advisories (rides v0.5.11)
 - Cause (not a code change in this repo): the kit gate's `npm audit --audit-level=moderate` step went red on 9 of 21 combos — new node-tar advisories (GHSA-25mm-r35j-6hgm batch, published 2026-12-01T19:27Z, high, `tar <=8.0.1`, i.e. every 7.x) reach the generated UI through `nuxt > nitropack > @vercel/nft > @mapbox/node-pre-gyp` (latest 2.0.3 pins `tar ^7.4.0`, no fixed 7.x exists), and on the two cf-pages combos the `ws` advisory (GHSA-37g9-w4hg-h9qr, high, `ws < 8.23.0`) through `wrangler > miniflare` (every release pins `ws 8.21.0`). `gate:full` itself was green at that SHA (unit 679, e2e 4); reproduced twice on a clean clone before touching anything.
 - Fix = the kit's existing narrow-override pattern (t1092 #12), two entries: nuxt-app kind `overrides["@mapbox/node-pre-gyp"] = { tar: "^8.0.5" }` (tar 8 needs node >=22, the UI already requires >=24; node-pre-gyp only calls `tar.extract` / `tar.create`) and the cf-pages preset `overrides.miniflare = { ws: "^8.23.0" }` (preset only — fullstack cannot take cf-pages). `kit/README.md` override list + `kit/UPGRADING.md` 0.4.0 -> next by-hand steps for existing projects (package.json is app-owned, so `scaffold update` does not bring it). compose.spec.ts expectations extended (the UI's override map; cf-pages adds exactly `miniflare`).
