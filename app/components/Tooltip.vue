@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// explicit vue imports: mirrored to ~/.dev-mem/templates/components for plain-Vite consumers without auto-imports (t2511).
+import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 // Tooltip — visible label for icon-only controls: shows on hover AND keyboard focus
 // (group-focus-within), unlike native title= which covers neither touch nor focus.
 // The trigger should carry the same text as aria-label (IconButton wires both).

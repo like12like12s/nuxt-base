@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { inject } from 'vue'
+// explicit sibling imports for plain-Vite consumers of the template mirror (t2511).
+import Modal from './Modal.vue'
+import Btn from './Btn.vue'
 // Confirm dialog — replaces native confirm() (rule: no alert/confirm/prompt). Shared template, uses Modal + Btn. 2026-10-16 t220.
 // <ConfirmModal v-model="askDelete" title="ลบไฟล์?" message="ลิงก์ในเนื้อหาจะเสีย" confirm-label="ลบ" danger @confirm="doDelete" />
 withDefaults(defineProps<{

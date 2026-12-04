@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// explicit vue imports: mirrored to ~/.dev-mem/templates/components for plain-Vite consumers without auto-imports (t2511).
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import Tooltip from './Tooltip.vue'
 // Overflow / action menu — shared template (zinc palette since t393). 2026-10-16 from pilot t219: Esc closes, align prop, aria, 36px trigger, slot close().
 // The default icon-only trigger is wrapped in Tooltip + aria-label (t1308, ported back from pilot t2151) — no native
 // title=, which covers neither touch nor focus and would double-bubble on top of the real tooltip. A custom #trigger

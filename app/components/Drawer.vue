@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
+// explicit vue imports: mirrored to ~/.dev-mem/templates/components for plain-Vite consumers without auto-imports (t2511).
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 // Bottom sheet on mobile (side panel from lg), or right side panel. Modal.vue behaviour (Esc, backdrop, aria, scroll lock)
 // + focus trap (Tab/Shift+Tab stay inside, focus returns to the opener on close). Ported from price-compare (t760).
