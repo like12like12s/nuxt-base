@@ -464,6 +464,17 @@ describe('Tabs (t2110: tablist roles, roving tabindex, arrow keys)', () => {
   })
 })
 
+describe('Input / Select keep a visible keyboard focus ring (t2110)', () => {
+  // focus:outline-none also suppresses base.css :focus-visible, so the control must draw its own ring.
+  it('Input and Select carry focus-visible:ring-2; Select md is h-9 like Input/Btn', async () => {
+    const i = await mountSuspended(Input, { props: { modelValue: '' } })
+    expect(i.find('input').classes()).toContain('focus-visible:ring-2')
+    const s = await mountSuspended(Select, { props: { modelValue: 'a' }, slots: { default: () => [h('option', { value: 'a' }, 'a')] } })
+    expect(s.find('select').classes()).toContain('focus-visible:ring-2')
+    expect(s.find('select').classes()).toContain('h-9')
+  })
+})
+
 describe('Input (t2153: min/max pass-through + month type) / Field (t2153: error line)', () => {
   it('Input: min/max land as native attributes and are omitted without props', async () => {
     const bounded = await mountSuspended(Input, { props: { modelValue: '5', type: 'number', min: 1, max: 99 } })

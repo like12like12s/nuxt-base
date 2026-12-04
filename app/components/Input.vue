@@ -7,7 +7,7 @@
     :min="min"
     :max="max"
     @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-    class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 h-9 text-sm text-zinc-200 placeholder-zinc-400 focus:outline-none focus:border-zinc-600 transition disabled:opacity-50"
+    class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 h-9 text-sm text-zinc-200 placeholder-zinc-400 focus:outline-none focus-visible:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-500/40 transition disabled:opacity-50"
   />
 </template>
 
