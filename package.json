@@ -18,7 +18,8 @@
     "gate": "node kit/runtime/testing/tiers-check.mjs && node kit/runtime/testing/size-check.mjs app server shared kit/lib kit/bin kit/runtime && depcruise . --config kit/runtime/testing/dependency-cruiser.config.cjs --ignore-known tests/kit/depcruise-baseline.json --output-type err-long && npm run typecheck && npm run lint && npm run test:unit && npm run test:templates",
     "gate:full": "npm run gate && npm run test:e2e",
     "gate:ci": "node kit/runtime/project/gate-ci.mjs",
-    "gate:kit": "node kit/tests/kit-gate.mjs"
+    "gate:kit": "node kit/tests/kit-gate.mjs",
+    "test:layer-app": "node scripts/layer-app-typecheck.mjs"
   },
   "devDependencies": {
     "@hono/zod-openapi": "^1.6.3",
