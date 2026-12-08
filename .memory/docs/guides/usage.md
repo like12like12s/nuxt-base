@@ -37,7 +37,8 @@ node kit/tests/kit-gate.mjs --only api --keep                           # one fa
 - Fast kit unit tests run inside `npm run gate` (`kit/tests/*.spec.ts`); `gate:kit` is the slow T2 proof (runs when a diff touches `kit/**` — fullOn in `tests/tiers.json`).
 - Generated apps get the same tiers: `gate` (no e2e/build) / `test:smoke` (build + `@smoke` grep) / `gate:full`, the queue helper as a locked file (`scripts/lib/`), and `tests/tiers.json` (exclusive, map → the e2e skeleton). api kinds: `gate` / `gate:full` only.
 - Every UI part ships `tests/kit/tiers-check.mjs` (locked, base module): the test-tier guard of git-hooks `GATE.md` — 3 checks inside `gate`, `--init-baseline` / `--write-map` to maintain `tests/tiers.json`.
-<!-- ai-verify: npm run gate && npm run test:smoke -->
+- `npm run test:layer-app` (T1, inside `ai verify`): scaffolds one nuxt-app extending this working tree, installs it and runs its `nuxt typecheck` (~75 s) — playground/ shares the layer's node_modules, a real app has its own vue types (t2546 broke there, t3426). Skips itself when no layer file (`app/ server/ shared/ modules/ public/ nuxt.config.ts package.json`) changed since the latest tag; `--force` / `--keep`.
+<!-- ai-verify: npm run gate && npm run test:smoke && npm run test:layer-app -->
 <!-- ai-verify-full: npm run gate:full && npm run gate:kit -->
 
 ## Release
