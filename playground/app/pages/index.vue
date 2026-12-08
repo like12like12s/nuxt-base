@@ -33,6 +33,15 @@
     </section>
 
     <section class="space-y-3">
+      <h2 class="text-sm font-medium text-faint uppercase tracking-wide">Inside an overflow container</h2>
+      <!-- a clipping pane (scroll list / media bin): the Tooltip bubble must escape it, a disabled Select must be disabled (t2546) -->
+      <div class="flex h-10 items-center gap-2 overflow-hidden rounded-ui border border-line px-2" data-test="clip-pane">
+        <IconButton label="Delete clip" data-test="clip-action"><span aria-hidden="true">×</span></IconButton>
+        <Select v-model="mode" size="sm" label="Mode" disabled data-test="clip-select"><option value="a">a</option><option value="b">b</option></Select>
+      </div>
+    </section>
+
+    <section class="space-y-3">
       <h2 class="text-sm font-medium text-faint uppercase tracking-wide">Async patterns</h2>
       <Segmented v-model="demo" :options="[{ value: 'loading', label: 'loading' }, { value: 'error', label: 'error' }, { value: 'empty', label: 'empty' }, { value: 'data', label: 'data' }]" />
       <div data-test="async">
@@ -57,5 +66,6 @@ const auth = useAuth()
 const on = ref(true)
 const name = ref('')
 const modal = ref(false)
+const mode = ref('a')
 const demo = ref<'loading' | 'error' | 'empty' | 'data'>('data')
 </script>

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { nextTick, h, ref, defineComponent } from 'vue'
 import { vi } from 'vitest'
@@ -139,119 +139,135 @@ describe('labels follow the app language', () => {
 })
 
 describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-label)', () => {
-  it('Tooltip: renders the slot plus a role=tooltip bubble that shows on hover AND focus-within', async () => {
-    const w = await mountSuspended(Tooltip, { props: { label: 'คัดลอก' }, slots: { default: () => '×' } })
+  // the bubble is teleported to <body> and exists only while shown (t2546) — query the document, not the wrapper
+  const bubble = () => document.body.querySelector<HTMLElement>('[role="tooltip"]')
+  const wait = () => new Promise((r) => setTimeout(r, 25)).then(() => nextTick())
+  const rect = (top: number, left: number, width: number, height: number) =>
+    ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top, toJSON: () => {} }) as DOMRect
+  // geometry: trigger rect on the root, bubble size via the prototype (the bubble only mounts on hover)
+  function geometry(root: Element, r: DOMRect, tip: { w: number; h: number }, vw = 375, vh = 812) {
+    return [
+      vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(r),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(tip.w),
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(tip.h),
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(vw),
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(vh),
+    ]
+  }
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('Tooltip: nothing at rest; a body-level role=tooltip bubble on hover AND on keyboard focus', async () => {
+    const w = await mountSuspended(Tooltip, { props: { label: 'คัดลอก' }, slots: { default: () => h('button', { type: 'button' }, '×') } })
     expect(w.text()).toContain('×')
-    const tip = w.find('[role="tooltip"]')
-    expect(tip.exists()).toBe(true)
-    expect(tip.text()).toBe('คัดลอก')
-    expect(tip.classes()).toContain('group-hover/tt:opacity-100')
-    expect(tip.classes()).toContain('group-focus-within/tt:opacity-100')
+    expect(bubble()).toBeNull()
+    await w.trigger('mouseenter')
+    expect(bubble()?.textContent?.trim()).toBe('คัดลอก')
+    expect(bubble()?.parentElement).toBe(document.body) // teleported: no overflow ancestor can clip it
+    expect(bubble()?.classList.contains('fixed')).toBe(true)
+    await w.trigger('mouseleave')
+    expect(bubble()).toBeNull()
+    await w.find('button').trigger('focusin')
+    expect(bubble()?.textContent?.trim()).toBe('คัดลอก')
+    await w.find('button').trigger('focusout')
+    expect(bubble()).toBeNull()
+    w.unmount()
   })
 
-  it('Tooltip: side=bottom flips below the trigger', async () => {
+  it('Tooltip: inside an overflow:hidden container the bubble is still outside it (t2546, video-agent MediaBin)', async () => {
+    const Host = defineComponent({ setup: () => () => h('div', { class: 'overflow-hidden h-4', 'data-pane': '' }, [h(Tooltip, { label: 'Delete clip' }, () => h('button', 'x'))]) })
+    const w = await mountSuspended(Host)
+    await w.findComponent(Tooltip).trigger('mouseenter') // mouseenter does not bubble: it fires on the wrapper itself
+    const tip = bubble()
+    expect(tip).not.toBeNull()
+    expect(tip!.closest('[data-pane]')).toBeNull()
+    w.unmount()
+    expect(bubble()).toBeNull() // unmounting the trigger takes the bubble with it
+  })
+
+  it('Tooltip: document scroll/resize listeners exist only while a bubble is shown (t2546)', async () => {
+    const add = vi.spyOn(document, 'addEventListener')
+    const remove = vi.spyOn(document, 'removeEventListener')
+    const ws = await Promise.all([1, 2, 3].map((i) => mountSuspended(Tooltip, { props: { label: `t${i}` }, slots: { default: () => 'x' } })))
+    const scrollAdds = () => add.mock.calls.filter(([t]) => t === 'scroll').length
+    expect(scrollAdds()).toBe(0) // 3 mounted, none hovered -> no listeners, no layout reads
+    await ws[0]!.trigger('mouseenter')
+    expect(scrollAdds()).toBe(1)
+    await ws[0]!.trigger('mouseleave')
+    expect(remove.mock.calls.filter(([t]) => t === 'scroll').length).toBe(1)
+    for (const w of ws) w.unmount()
+  })
+
+  it('Tooltip: side=bottom places the bubble below the trigger', async () => {
     const w = await mountSuspended(Tooltip, { props: { label: 'x', side: 'bottom' }, slots: { default: () => '×' } })
-    // real geometry (the old version leaned on happy-dom's zero rect, which the t1329 vertical clamp now catches)
-    const rect = { top: 400, bottom: 428, left: 200, right: 228, width: 28, height: 28, x: 200, y: 400, toJSON: () => {} } as DOMRect
-    const rootEl = w.element as HTMLElement
-    const tipEl = w.find('[role="tooltip"]').element as HTMLElement
-    const spies = [
-      vi.spyOn(rootEl, 'getBoundingClientRect').mockReturnValue(rect),
-      vi.spyOn(tipEl, 'offsetWidth', 'get').mockReturnValue(30),
-      vi.spyOn(tipEl, 'offsetHeight', 'get').mockReturnValue(24),
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(375),
-      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(812),
-    ]
+    geometry(w.element, rect(400, 200, 28, 28), { w: 30, h: 24 })
     await w.trigger('mouseenter')
-    // side=bottom with room below -> not flipped -> bubble below the trigger (top:100%)
-    expect(w.find('[role="tooltip"]').classes()).toContain('top-full')
-    // and the CSS class owns placement alone — no inline top fighting it (t1329 hazard)
-    expect(tipEl.style.top).toBe('')
-    for (const sp of spies) sp.mockRestore()
+    expect(parseFloat(bubble()!.style.top)).toBe(428 + 6)
+    expect(parseFloat(bubble()!.style.left)).toBe(200 + 14 - 15)
+    w.unmount()
+  })
+
+  it('Tooltip: a fully visible trigger gets the bubble centred above it', async () => {
+    const w = await mountSuspended(Tooltip, { props: { label: 'Copy URL' }, slots: { default: () => '×' } })
+    geometry(w.element, rect(400, 200, 28, 28), { w: 58, h: 24 })
+    await w.trigger('mouseenter')
+    expect(parseFloat(bubble()!.style.top)).toBe(400 - 24 - 6)
+    expect(parseFloat(bubble()!.style.left)).toBe(200 + 14 - 29)
+    expect(bubble()!.style.visibility).toBe('')
+    w.unmount()
   })
 
   it('Tooltip: clamps inside the viewport at the right edge (390px, t1307 follow-up) and flips below when there is no room above', async () => {
     const w = await mountSuspended(Tooltip, { props: { label: 'ชนิดของโน้ตที่จะสร้าง' }, slots: { default: () => '×' } })
-    const rootEl = w.element as HTMLElement
-    const tipEl = w.find('[role="tooltip"]').element as HTMLElement
-    const rect = { top: 20, bottom: 40, left: 340, right: 372, width: 32, height: 20, x: 340, y: 20, toJSON: () => {} } as DOMRect
-    const spies = [
-      vi.spyOn(rootEl, 'getBoundingClientRect').mockReturnValue(rect),
-      vi.spyOn(tipEl, 'offsetWidth', 'get').mockReturnValue(140),
-      vi.spyOn(tipEl, 'offsetHeight', 'get').mockReturnValue(24),
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390),
-    ]
+    geometry(w.element, rect(20, 340, 32, 20), { w: 140, h: 24 }, 390)
     await w.trigger('mouseenter')
     // unclamped centred bubble would end at 340+16+70=426 > 382 — clamped to viewport-8
-    expect(parseFloat(tipEl.style.left)).toBe(390 - 8 - 140 - 340)
-    // `left` is the final offset — no CSS centring on top of it (it pushed the bubble w/2 off, t1322)
-    expect(w.find('[role="tooltip"]').classes()).not.toContain('-translate-x-1/2')
-    expect(w.find('[role="tooltip"]').classes()).not.toContain('left-1/2')
-    expect(w.find('[role="tooltip"]').classes()).toContain('top-full') // 20px of room above < 24+8 -> flipped below
-    for (const sp of spies) sp.mockRestore()
+    expect(parseFloat(bubble()!.style.left)).toBe(390 - 8 - 140)
+    expect(parseFloat(bubble()!.style.top)).toBe(40 + 6) // 20px of room above < 24+8 -> flipped below
+    w.unmount()
   })
 
-  it('Tooltip: clamps the vertical axis too — a below-the-fold trigger leaves no bubble hanging past the viewport bottom (t1329, intzone manage rows)', async () => {
+  it('Tooltip: clamps the vertical axis too — a below-the-fold trigger leaves no bubble hanging past the viewport bottom (t1329)', async () => {
     const w = await mountSuspended(Tooltip, { props: { label: 'Remove' }, slots: { default: () => '×' } })
-    const rootEl = w.element as HTMLElement
-    const tipEl = w.find('[role="tooltip"]').element as HTMLElement
-    // trigger at y=830 on a 375x812 phone: plenty of room above, but the bubble above it (y 800..824.5) still pokes past 812
-    const rect = { top: 830, bottom: 858, left: 299, right: 327, width: 28, height: 28, x: 299, y: 830, toJSON: () => {} } as DOMRect
-    const spies = [
-      vi.spyOn(rootEl, 'getBoundingClientRect').mockReturnValue(rect),
-      vi.spyOn(tipEl, 'offsetWidth', 'get').mockReturnValue(58),
-      vi.spyOn(tipEl, 'offsetHeight', 'get').mockReturnValue(24),
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(375),
-      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(812),
-    ]
+    // trigger at y=830 on a 375x812 phone: the bubble above it (800..824) still pokes past 812
+    geometry(w.element, rect(830, 299, 28, 28), { w: 58, h: 24 })
     await w.trigger('mouseenter')
-    // side=top not flipped -> CSS spot at 830-24-6=800 > 812-8-24=780 -> clamped to 780 absolute = -50 from the trigger
-    expect(parseFloat(tipEl.style.top)).toBe(780 - 830)
-    // while clamped the bubble detaches from the CSS side classes (their insets would fight the inline top)
-    const cls = w.find('[role="tooltip"]').classes()
-    expect(cls).not.toContain('top-full')
-    expect(cls).not.toContain('bottom-full')
-    for (const sp of spies) sp.mockRestore()
+    expect(parseFloat(bubble()!.style.top)).toBe(812 - 8 - 24)
+    w.unmount()
   })
 
-  it('Tooltip: a fully visible trigger keeps the CSS side placement (no vertical clamp)', async () => {
-    const w = await mountSuspended(Tooltip, { props: { label: 'Copy URL' }, slots: { default: () => '×' } })
-    const rootEl = w.element as HTMLElement
-    const tipEl = w.find('[role="tooltip"]').element as HTMLElement
-    const rect = { top: 400, bottom: 428, left: 200, right: 228, width: 28, height: 28, x: 200, y: 400, toJSON: () => {} } as DOMRect
-    const spies = [
-      vi.spyOn(rootEl, 'getBoundingClientRect').mockReturnValue(rect),
-      vi.spyOn(tipEl, 'offsetWidth', 'get').mockReturnValue(58),
-      vi.spyOn(tipEl, 'offsetHeight', 'get').mockReturnValue(24),
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(375),
-      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(812),
-    ]
+  it('Tooltip: a scroll while shown repositions the bubble (one rAF per frame)', async () => {
+    const w = await mountSuspended(Tooltip, { props: { label: 'Copy' }, slots: { default: () => '×' } })
+    const spies = geometry(w.element, rect(400, 200, 28, 28), { w: 58, h: 24 })
     await w.trigger('mouseenter')
-    expect(tipEl.style.top).toBe('') // no inline top — the bottom-full mb-1.5 class owns placement
-    expect(w.find('[role="tooltip"]').classes()).toContain('bottom-full')
-    for (const sp of spies) sp.mockRestore()
+    spies[0]!.mockReturnValue(rect(300, 200, 28, 28))
+    document.dispatchEvent(new Event('scroll'))
+    await new Promise((r) => requestAnimationFrame(() => r(null)))
+    expect(parseFloat(bubble()!.style.top)).toBe(300 - 24 - 6)
+    w.unmount()
   })
 
   it('Tooltip: hides itself while the trigger menu is open (aria-expanded, t1307 follow-up)', async () => {
     const w = await mountSuspended(Tooltip, { props: { label: 'เมนู' }, slots: { default: () => h('button', { type: 'button' }, 'm') } })
     const btn = w.find('button').element
-    expect(w.find('[role="tooltip"]').classes()).not.toContain('!opacity-0')
+    await w.trigger('mouseenter')
+    expect(bubble()).not.toBeNull()
     btn.setAttribute('aria-expanded', 'true')
-    await new Promise(r => setTimeout(r, 25))
-    await nextTick()
-    expect(w.find('[role="tooltip"]').classes()).toContain('!opacity-0')
+    await wait()
+    expect(bubble()).toBeNull()
     btn.setAttribute('aria-expanded', 'false')
-    await new Promise(r => setTimeout(r, 25))
-    await nextTick()
-    expect(w.find('[role="tooltip"]').classes()).not.toContain('!opacity-0')
+    await wait()
+    expect(bubble()).not.toBeNull()
+    w.unmount()
   })
 
   it('Tooltip: long labels wrap within a capped width instead of overflowing the viewport (t1325)', async () => {
     const w = await mountSuspended(Tooltip, { props: { label: '/a/very/long/file/path/that/would/overflow.png' }, slots: { default: () => '×' } })
-    const tip = w.find('[role="tooltip"]')
-    expect(tip.classes()).toContain('max-w-[min(20rem,calc(100vw-16px))]')
-    expect(tip.classes()).toContain('break-words')
-    expect(tip.classes()).not.toContain('whitespace-nowrap')
+    await w.trigger('mouseenter')
+    const cls = bubble()!.classList
+    expect(cls.contains('max-w-[min(20rem,calc(100vw-16px))]')).toBe(true)
+    expect(cls.contains('break-words')).toBe(true)
+    expect(cls.contains('whitespace-nowrap')).toBe(false)
+    w.unmount()
   })
 
   it('Dropdown: the icon-only trigger carries a real Tooltip and aria-label, not a native title (t1308, t2151)', async () => {
@@ -259,16 +275,18 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     const btn = w.find('button')
     expect(btn.attributes('aria-label')).toBe('More actions')
     expect(btn.attributes('title')).toBeUndefined() // native title double-bubbles on top of the Tooltip
-    const tip = w.find('[role="tooltip"]')
-    expect(tip.exists()).toBe(true)
-    expect(tip.text()).toBe('More actions')
+    await btn.trigger('focusin')
+    expect(bubble()?.textContent?.trim()).toBe('More actions')
+    w.unmount()
   })
 
   it('Dropdown: a custom #trigger (visible text / own tooltip) skips the Tooltip wrapper', async () => {
     const w = await mountSuspended(Dropdown, { props: { label: 'More actions' }, slots: { default: () => h('div', 'item'), trigger: () => h('span', 'Actions ▾') } })
-    expect(w.find('[role="tooltip"]').exists()).toBe(false)
+    await w.find('button').trigger('focusin')
+    expect(bubble()).toBeNull()
     expect(w.text()).toContain('Actions ▾')
     expect(w.find('button').attributes('aria-expanded')).toBe('false')
+    w.unmount()
   })
 
   it('Dropdown: custom #trigger without an explicit label gets no aria-label — the visible slot text is the accessible name (t2166, WCAG 2.5.3)', async () => {
@@ -285,25 +303,29 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
   it('Dropdown: the icon-only trigger keeps its More-actions default when no label is passed', async () => {
     const w = await mountSuspended(Dropdown, { slots: { default: () => h('div', 'item') } })
     expect(w.find('button').attributes('aria-label')).toBe('More actions')
-    expect(w.find('[role="tooltip"]').text()).toBe('More actions')
+    await w.find('button').trigger('focusin')
+    expect(bubble()?.textContent?.trim()).toBe('More actions')
+    w.unmount()
   })
 
   it('Dropdown: an explicit label drives both the icon-only aria-label and the tooltip from one source (t1308)', async () => {
     // non-default value: a divergence between the two bindings must not hide behind the fallback
     const w = await mountSuspended(Dropdown, { props: { label: 'เมนู' }, slots: { default: () => h('div', 'item') } })
     expect(w.find('button').attributes('aria-label')).toBe('เมนู')
-    expect(w.find('[role="tooltip"]').text()).toBe('เมนู')
+    await w.find('button').trigger('focusin')
+    expect(bubble()?.textContent?.trim()).toBe('เมนู')
+    w.unmount()
   })
 
   it('Dropdown: opening the menu hides the trigger tooltip (aria-expanded reaches the Tooltip observer)', async () => {
     const w = await mountSuspended(Dropdown, { props: { label: 'More actions' }, slots: { default: () => h('div', 'item') } })
-    const tip = w.find('[role="tooltip"]')
-    expect(tip.classes()).not.toContain('!opacity-0')
+    await w.findComponent(Tooltip).trigger('mouseenter')
+    expect(bubble()).not.toBeNull()
     await w.find('button').trigger('click')
     expect(w.find('button').attributes('aria-expanded')).toBe('true')
-    await new Promise(r => setTimeout(r, 25))
-    await nextTick()
-    expect(tip.classes()).toContain('!opacity-0')
+    await wait()
+    expect(bubble()).toBeNull()
+    w.unmount()
   })
 
   it('IconButton: label becomes aria-label + the tooltip, with no visible text', async () => {
@@ -312,14 +334,18 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     expect(btn.attributes('aria-label')).toBe('ลบ')
     expect(btn.attributes('type')).toBe('button')
     expect(btn.text()).toBe('svg') // only the icon slot — no stray visible label
-    expect(w.find('[role="tooltip"]').text()).toBe('ลบ')
+    await w.trigger('mouseenter')
+    expect(bubble()?.textContent?.trim()).toBe('ลบ')
+    w.unmount()
   })
 
   it('IconButton: no native title next to the Tooltip bubble (t2163 double bubble) — not even a consumer-passed one', async () => {
     const w = await mountSuspended(IconButton, { props: { label: 'ลบ' }, attrs: { title: 'stray' }, slots: { default: () => 'x' } })
     expect(w.find('button').attributes('title')).toBeUndefined()
     // the bubble still carries the label — the accessible name and the visible hint stay one source
-    expect(w.find('[role="tooltip"]').text()).toBe('ลบ')
+    await w.trigger('mouseenter')
+    expect(bubble()?.textContent?.trim()).toBe('ลบ')
+    w.unmount()
     const a = await mountSuspended(IconButton, { props: { label: 'Open', href: 'https://x' }, attrs: { title: 'stray' }, slots: { default: () => 'x' } })
     expect(a.find('a').attributes('title')).toBeUndefined()
     const n = await mountSuspended(IconButton, { props: { label: 'Docs', to: '/x' }, attrs: { title: 'stray' }, slots: { default: () => 'x' } })
@@ -396,20 +422,49 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     const w = await mountSuspended(IconButton, { props: { label: 'Menu' }, attrs: { 'aria-expanded': 'true' }, slots: { default: () => 'x' } })
     await w.trigger('mouseenter')
     await nextTick()
-    expect(w.find('[role="tooltip"]').classes()).toContain('!opacity-0')
+    expect(bubble()).toBeNull()
+    w.unmount()
   })
 
   it('IconButton: aria-expanded flipping after mount (a real dropdown) still reaches the control and hides the bubble', async () => {
     const open = ref(false)
     const Host = defineComponent({ setup: () => () => h(IconButton, { label: 'Menu', 'aria-expanded': open.value ? 'true' : 'false' }, () => 'x') })
     const w = await mountSuspended(Host)
-    const tip = () => w.find('[role="tooltip"]')
-    expect(tip().classes()).not.toContain('!opacity-0')
+    await w.findComponent(Tooltip).trigger('mouseenter')
+    expect(bubble()).not.toBeNull()
     open.value = true
     await nextTick()
     expect(w.find('button').attributes('aria-expanded')).toBe('true')
-    await new Promise((r) => setTimeout(r, 0)) // Tooltip's MutationObserver callback
-    expect(tip().classes()).toContain('!opacity-0')
+    await wait() // Tooltip's MutationObserver callback
+    expect(bubble()).toBeNull()
+    w.unmount()
+  })
+})
+
+describe('Select (t2546: attrs land on the native <select>)', () => {
+  const opts = () => [h('option', { value: 'a' }, 'a'), h('option', { value: 'b' }, 'b')]
+  it('disabled / name / data-* / listeners reach the <select>; class/style stay on the wrapper', async () => {
+    let focus = 0
+    const w = await mountSuspended(Select, {
+      props: { modelValue: 'a' },
+      attrs: { disabled: true, name: 'mode', 'data-testid': 'mode-select', class: 'w-40', style: 'order: 2' },
+      slots: { default: opts },
+    })
+    const sel = w.find('select')
+    expect(sel.attributes('disabled')).toBeDefined()
+    expect((sel.element as HTMLSelectElement).disabled).toBe(true)
+    expect(sel.attributes('name')).toBe('mode')
+    expect(sel.attributes('data-testid')).toBe('mode-select')
+    expect(sel.classes()).toContain('disabled:opacity-50')
+    expect(sel.classes()).not.toContain('w-40')
+    const root = w.element as HTMLElement
+    expect(root.classList.contains('w-40')).toBe(true)
+    expect(root.style.order).toBe('2')
+    for (const a of ['disabled', 'name', 'data-testid']) expect(root.hasAttribute(a)).toBe(false)
+    // test-utils skips events on disabled controls — the listener check needs an enabled one
+    const e = await mountSuspended(Select, { props: { modelValue: 'a' }, attrs: { onFocus: () => { focus++ } }, slots: { default: opts } })
+    await e.find('select').trigger('focus')
+    expect(focus).toBe(1)
   })
 })
 

@@ -52,6 +52,34 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   expect(errors).toEqual([])
 })
 
+test('Tooltip escapes an overflow:hidden pane; a disabled Select is really disabled (t2546)', { tag: ['@smoke'] }, async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/')
+  const pane = page.getByTestId('clip-pane')
+  await expect(page.getByRole('tooltip')).toHaveCount(0) // nothing at rest
+  await page.getByTestId('clip-action').hover()
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toHaveText('Delete clip')
+  await expect(tip).toBeVisible()
+  const t = (await tip.boundingBox())!
+  const p = (await pane.boundingBox())!
+  // the bubble sits above the 40px pane, outside its clip box — before t2546 it was cut off there
+  expect(t.y + t.height).toBeLessThanOrEqual(p.y)
+  // nothing paints over it: the topmost element at its centre is the bubble (hit-testing skips
+  // pointer-events:none, so lift that for the probe only)
+  const top = await tip.evaluate((el, [x, y]) => {
+    el.style.pointerEvents = 'auto'
+    const hit = document.elementFromPoint(x!, y!)
+    el.style.pointerEvents = ''
+    return hit === el
+  }, [t.x + t.width / 2, t.y + t.height / 2])
+  expect(top).toBe(true)
+  await page.mouse.move(0, 0)
+  await expect(tip).toHaveCount(0)
+  await expect(page.getByTestId('clip-select')).toBeDisabled()
+  expect(errors).toEqual([])
+})
+
 test('error page from the layer renders for unknown routes', { tag: ['@smoke'] }, async ({ page }) => {
   const errors = watchErrors(page)
   await page.goto('/does-not-exist')
