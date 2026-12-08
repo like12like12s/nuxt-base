@@ -1,5 +1,5 @@
 <template>
-  <div class="relative" :class="$attrs.class" :style="$attrs.style">
+  <div class="relative" v-bind="wrapperAttrs">
     <select
       v-bind="controlAttrs"
       :value="modelValue"
@@ -26,7 +26,10 @@ defineOptions({ inheritAttrs: false })
 withDefaults(defineProps<{ modelValue: string | number; label?: string; size?: 'sm' | 'md' }>(), { size: 'md' })
 defineEmits<{ 'update:modelValue': [value: string] }>()
 
+// Split in script, bound with v-bind: `:style="$attrs.style"` in the template typechecks against the layer's own
+// vue copy when an app extends a local checkout of the layer (kit gate), and fails there (t3418).
 const attrs = useAttrs()
+const wrapperAttrs = computed<Record<string, any>>(() => ({ class: attrs.class, style: attrs.style }))
 const controlAttrs = computed(() => {
   const { class: _c, style: _s, ...rest } = attrs
   return rest
