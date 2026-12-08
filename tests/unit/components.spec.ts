@@ -15,6 +15,9 @@ import Select from '../../app/components/Select.vue'
 import Input from '../../app/components/Input.vue'
 import Field from '../../app/components/Field.vue'
 import Tabs from '../../app/components/Tabs.vue'
+import HelpPopover from '../../app/components/HelpPopover.vue'
+import UiHint from '../../app/components/UiHint.vue'
+import Slider from '../../app/components/Slider.vue'
 import { NB_LABELS, NB_LABELS_KEY, resolveLabels } from '../../app/composables/useLabels'
 
 describe('Btn', () => {
@@ -578,5 +581,153 @@ describe('Tailwind 4 scale (t1839: v3 `*-sm` utilities render one step larger un
     const hits = readdirSync(dir).filter(f => f.endsWith('.vue'))
       .filter(f => bad.test(readFileSync(join(dir, f), 'utf8')))
     expect(hits).toEqual([])
+  })
+})
+
+describe('Popovers escape overflow containers; listeners only while open (t3424)', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 25)).then(() => nextTick())
+  const pane = (child: ReturnType<typeof h>) => defineComponent({ setup: () => () => h('div', { class: 'overflow-hidden h-4', 'data-pane': '' }, [child]) })
+  const docAdds = (spy: ReturnType<typeof vi.spyOn>, type: string) => spy.mock.calls.filter(([t]) => t === type).length
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('Dropdown: menu is a body-level fixed element outside the clipping pane; click-away/keydown only while open', async () => {
+    const add = vi.spyOn(document, 'addEventListener')
+    const remove = vi.spyOn(document, 'removeEventListener')
+    const w = await mountSuspended(pane(h(Dropdown, { label: 'Row actions' }, { default: () => h('button', { 'data-item': '' }, 'Edit') })))
+    expect(docAdds(add, 'click') + docAdds(add, 'keydown')).toBe(0) // at rest: nothing on document
+    await w.find('button[aria-label="Row actions"]').trigger('click')
+    const menu = document.body.querySelector<HTMLElement>('[role="menu"]')
+    expect(menu).not.toBeNull()
+    expect(w.element.contains(menu)).toBe(false) // teleported (Transition is stubbed in tests, so not a direct body child)
+    expect(menu!.classList.contains('fixed')).toBe(true)
+    expect(menu!.closest('[data-pane]')).toBeNull()
+    expect(docAdds(add, 'click')).toBe(1)
+    expect(docAdds(add, 'scroll')).toBe(1)
+    // a click inside the teleported menu is not an outside click
+    menu!.querySelector<HTMLElement>('[data-item]')!.click()
+    await tick()
+    expect(document.body.querySelector('[role="menu"]')).not.toBeNull()
+    document.body.click()
+    await tick()
+    expect(document.body.querySelector('[role="menu"]')).toBeNull()
+    expect(docAdds(remove, 'click')).toBe(1)
+    expect(docAdds(remove, 'keydown')).toBe(1)
+    w.unmount()
+  })
+
+  it('Dropdown: Esc closes; unmount while open removes the menu and its listeners', async () => {
+    const add = vi.spyOn(document, 'addEventListener')
+    const remove = vi.spyOn(document, 'removeEventListener')
+    const w = await mountSuspended(Dropdown, { slots: { default: () => h('div', 'item') } })
+    await w.find('button').trigger('click')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await tick()
+    expect(document.body.querySelector('[role="menu"]')).toBeNull()
+    await w.find('button').trigger('click')
+    expect(document.body.querySelector('[role="menu"]')).not.toBeNull()
+    w.unmount()
+    await tick()
+    expect(document.body.querySelector('[role="menu"]')).toBeNull()
+    expect(docAdds(remove, 'click')).toBe(docAdds(add, 'click')) // every open's listener came off again
+  })
+
+  it('Dropdown: align=right lines the menu up with the trigger right edge, clamped and flipped inside the viewport', async () => {
+    const w = await mountSuspended(Dropdown, { slots: { default: () => h('div', 'item') } })
+    const rect = (top: number, left: number, width: number, height: number) =>
+      ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top, toJSON: () => {} }) as DOMRect
+    vi.spyOn(w.element as HTMLElement, 'getBoundingClientRect').mockReturnValue(rect(100, 300, 36, 36))
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(180)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120)
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(375)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(812)
+    await w.find('button').trigger('click')
+    await tick()
+    const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!
+    expect(menu.style.left).toBe('156px') // 336 - 180
+    expect(menu.style.top).toBe('140px') // below: 136 + 4
+    await w.find('button').trigger('click')
+    vi.spyOn(w.element as HTMLElement, 'getBoundingClientRect').mockReturnValue(rect(760, 0, 36, 36))
+    await w.find('button').trigger('click')
+    await tick()
+    const m2 = document.body.querySelector<HTMLElement>('[role="menu"]')!
+    expect(m2.style.left).toBe('8px') // clamped at the left edge
+    expect(m2.style.top).toBe('636px') // no room below -> above: 760 - 4 - 120
+    w.unmount()
+  })
+
+  it('HelpPopover: panel teleported out of the pane; no document listener at rest or after unmount (old one leaked per mount)', async () => {
+    const add = vi.spyOn(document, 'addEventListener')
+    const remove = vi.spyOn(document, 'removeEventListener')
+    const ws = await Promise.all([1, 2].map(() => mountSuspended(pane(h(HelpPopover, { title: 'Legend' }, () => h('li', 'row'))))))
+    expect(docAdds(add, 'click')).toBe(0)
+    const w = ws[0]!
+    await w.find('button').trigger('click')
+    const panel = document.body.querySelector<HTMLElement>('[role="dialog"][aria-label="Legend"]')
+    expect(panel).not.toBeNull()
+    expect(w.element.contains(panel)).toBe(false)
+    expect(panel!.closest('[data-pane]')).toBeNull()
+    expect(docAdds(add, 'click')).toBe(1)
+    // a click on any other `div.relative.inline-block` on the page used to count as "inside" and kept it open
+    const other = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'relative inline-block' }))
+    other.click()
+    other.remove()
+    await tick()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    expect(docAdds(remove, 'click')).toBe(1)
+    await w.find('button').trigger('click')
+    document.body.querySelector<HTMLElement>('[role="dialog"] li')!.click() // inside the panel: stays open
+    await tick()
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await tick()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    for (const x of ws) x.unmount()
+    expect(docAdds(add, 'click')).toBe(docAdds(remove, 'click'))
+  })
+
+  it('UiHint: bubble teleported out of the pane, flips below the icon near the top; listeners only while open', async () => {
+    const add = vi.spyOn(document, 'addEventListener')
+    const w = await mountSuspended(pane(h(UiHint, { message: 'Database path' })))
+    expect(docAdds(add, 'mousedown')).toBe(0)
+    const icon = w.find('span.relative.inline-flex').element as HTMLElement
+    vi.spyOn(icon, 'getBoundingClientRect').mockReturnValue({ top: 10, left: 4, width: 14, height: 14, bottom: 24, right: 18, x: 4, y: 10, toJSON: () => {} } as DOMRect)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(224)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(375)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(812)
+    await w.find('button').trigger('click')
+    await tick()
+    const b = document.body.querySelector<HTMLElement>('[role="tooltip"]')!
+    expect(w.element.contains(b)).toBe(false)
+    expect(b.closest('[data-pane]')).toBeNull()
+    expect(b.style.left).toBe('8px') // clamped at the left edge
+    expect(b.style.top).toBe('32px') // no room above (10 - 8 - 40 < 8) -> below: 24 + 8
+    expect((b.firstElementChild as HTMLElement).style.left).toBe('10px') // arrow re-aimed at the icon (11 - 8, min 10)
+    expect(docAdds(add, 'mousedown')).toBe(1)
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await tick()
+    expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
+    w.unmount()
+  })
+})
+
+describe('Slider (t3424: attrs land on the native range input)', () => {
+  it('disabled / name / data-* reach the <input>; class/style stay on the wrapper; disabled hides reset', async () => {
+    const w = await mountSuspended(Slider, {
+      props: { modelValue: 20, label: 'Gain' },
+      attrs: { disabled: true, name: 'gain', 'data-testid': 'gain', class: 'w-40', style: 'order: 2' },
+    })
+    const input = w.find('input[type="range"]')
+    expect((input.element as HTMLInputElement).disabled).toBe(true)
+    expect(input.attributes('name')).toBe('gain')
+    expect(input.attributes('data-testid')).toBe('gain')
+    expect(input.classes()).not.toContain('w-40')
+    const root = w.element as HTMLElement
+    expect(root.classList.contains('w-40')).toBe(true)
+    expect(root.style.order).toBe('2')
+    for (const a of ['disabled', 'name', 'data-testid']) expect(root.hasAttribute(a)).toBe(false)
+    expect(w.find('button').exists()).toBe(false) // reset would still change a disabled value
+    const e = await mountSuspended(Slider, { props: { modelValue: 20, label: 'Gain' } })
+    expect(e.find('button[aria-label="คืนค่า Gain"]').exists()).toBe(true)
   })
 })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // explicit vue imports: mirrored to ~/.dev-mem/templates/components for plain-Vite consumers without auto-imports (t2511).
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import Tooltip from './Tooltip.vue'
 // Overflow / action menu — shared template (zinc palette since t393). 2026-10-16 from pilot t219: Esc closes, align prop, aria, 36px trigger, slot close().
 // The default icon-only trigger is wrapped in Tooltip + aria-label (t1308, ported back from pilot t2151) — no native
@@ -10,18 +10,64 @@ import Tooltip from './Tooltip.vue'
 // #trigger an implicit default would become the accessible name next to the visible slot text (WCAG 2.5.3 Label-in-Name),
 // so aria-label binds only when the consumer passed `label` explicitly.
 // Items go in the default slot; call `close()` from the slot after an action. Esc and outside-tap close it.
+//
+// The menu is teleported to <body> with position:fixed — an absolute menu inside the trigger was clipped by any
+// overflow:hidden/auto ancestor (table rows, scroll panes), same as the old Tooltip (t2546, t3424). Document
+// click/keydown/scroll/resize listeners exist only while the menu is open, so a table of row menus costs nothing at rest.
+// Placement: below the trigger, aligned to its left or right edge, clamped to the viewport, flipped above when the
+// space below is too small.
 const props = withDefaults(defineProps<{ align?: 'left' | 'right'; label?: string }>(), { align: 'right' })
 const triggerLabel = computed(() => props.label ?? 'More actions')
 
 const open = ref(false)
 const el = ref<HTMLElement>()
+const menu = ref<HTMLElement | null>(null)
+const pos = ref<{ left: number; top: number; above: boolean } | null>(null) // null until measured: invisible meanwhile
+let frame = 0
+let listening = false
+
+function position() {
+  frame = 0
+  const r = el.value?.getBoundingClientRect()
+  const m = menu.value
+  if (!r || !m) return
+  const w = m.offsetWidth
+  const h = m.offsetHeight
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const want = props.align === 'right' ? r.right - w : r.left
+  const left = Math.min(Math.max(want, 8), Math.max(8, vw - 8 - w))
+  const above = r.bottom + 4 + h > vh - 8 && r.top - 4 - h >= 8
+  const top = above ? r.top - 4 - h : r.bottom + 4
+  pos.value = { left, top, above }
+}
+function schedule() { if (!frame) frame = requestAnimationFrame(position) }
 
 function onClickOutside(e: Event) {
-  if (el.value && !el.value.contains(e.target as Node)) open.value = false
+  const t = e.target as Node
+  if (el.value?.contains(t) || menu.value?.contains(t)) return
+  open.value = false
 }
-function onKey(e: KeyboardEvent) { if (e.key === 'Escape') open.value = false }
-onMounted(() => { document.addEventListener('click', onClickOutside); document.addEventListener('keydown', onKey) })
-onUnmounted(() => { document.removeEventListener('click', onClickOutside); document.removeEventListener('keydown', onKey) })
+function onKey(e: Event) { if ((e as KeyboardEvent).key === 'Escape') open.value = false }
+
+function listen(on: boolean) {
+  if (on === listening) return
+  listening = on
+  const method = on ? 'addEventListener' : 'removeEventListener'
+  document[method]('click', onClickOutside)
+  document[method]('keydown', onKey)
+  window[method]('resize', schedule)
+  document[method]('scroll', schedule, { capture: true, passive: true } as AddEventListenerOptions)
+  if (!on && frame) { cancelAnimationFrame(frame); frame = 0 }
+}
+
+watch(open, async (v) => {
+  listen(v)
+  if (!v) { pos.value = null; return }
+  await nextTick()
+  position()
+})
+onBeforeUnmount(() => listen(false))
 </script>
 
 <template>
@@ -49,20 +95,24 @@ onUnmounted(() => { document.removeEventListener('click', onClickOutside); docum
     >
       <slot name="trigger" />
     </button>
-    <Transition
-      enter-from-class="opacity-0 scale-95"
-      enter-active-class="transition duration-100"
-      leave-to-class="opacity-0 scale-95"
-      leave-active-class="transition duration-100"
-    >
-      <div
-        v-if="open"
-        role="menu"
-        class="absolute top-full z-50 mt-1 min-w-[180px] overflow-hidden rounded-xl border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
-        :class="align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'"
+    <Teleport to="body">
+      <Transition
+        enter-from-class="opacity-0 scale-95"
+        enter-active-class="transition duration-100"
+        leave-to-class="opacity-0 scale-95"
+        leave-active-class="transition duration-100"
       >
-        <slot :close="() => (open = false)" />
-      </div>
-    </Transition>
+        <div
+          v-if="open"
+          ref="menu"
+          role="menu"
+          class="fixed z-[250] min-w-[180px] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-zinc-700 bg-zinc-800 py-1 shadow-xl"
+          :class="pos?.above ? (align === 'right' ? 'origin-bottom-right' : 'origin-bottom-left') : (align === 'right' ? 'origin-top-right' : 'origin-top-left')"
+          :style="pos ? { left: `${pos.left}px`, top: `${pos.top}px` } : { left: '0px', top: '0px', visibility: 'hidden' }"
+        >
+          <slot :close="() => (open = false)" />
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>

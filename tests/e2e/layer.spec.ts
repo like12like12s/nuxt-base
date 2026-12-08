@@ -80,6 +80,40 @@ test('Tooltip escapes an overflow:hidden pane; a disabled Select is really disab
   expect(errors).toEqual([])
 })
 
+test('Dropdown menu, HelpPopover panel and UiHint bubble escape an overflow:hidden pane; a disabled Slider is really disabled (t3424)', { tag: ['@smoke'] }, async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/')
+  const p = (await page.getByTestId('clip-pane').boundingBox())!
+  // a popup that escaped the 40px pane: mostly outside its box and topmost at its own centre
+  async function escaped(loc: ReturnType<Page['locator']>) {
+    await expect(loc).toBeVisible()
+    const b = (await loc.boundingBox())!
+    expect(b.y + b.height > p.y + p.height || b.y < p.y).toBe(true)
+    const top = await loc.evaluate((el, [x, y]) => {
+      const hit = document.elementFromPoint(x!, y!)
+      return !!hit && el.contains(hit)
+    }, [b.x + b.width / 2, b.y + b.height / 2])
+    expect(top).toBe(true)
+  }
+  await page.getByRole('button', { name: 'Clip actions' }).click()
+  await escaped(page.getByRole('menu'))
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  await page.getByTestId('clip-pane').getByRole('button', { name: 'How to read' }).click()
+  await escaped(page.getByRole('dialog', { name: 'Legend' }))
+  await page.mouse.click(1, 1)
+  await expect(page.getByRole('dialog', { name: 'Legend' })).toHaveCount(0)
+
+  await page.getByTestId('clip-pane').getByRole('button', { name: 'info' }).click()
+  await escaped(page.getByRole('tooltip').filter({ hasText: 'Hint text outside the pane' }))
+  await page.mouse.click(1, 1)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+
+  await expect(page.getByTestId('clip-pane').getByRole('slider', { name: 'Gain' })).toBeDisabled()
+  expect(errors).toEqual([])
+})
+
 test('error page from the layer renders for unknown routes', { tag: ['@smoke'] }, async ({ page }) => {
   const errors = watchErrors(page)
   await page.goto('/does-not-exist')

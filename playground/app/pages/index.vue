@@ -38,6 +38,11 @@
       <div class="flex h-10 items-center gap-2 overflow-hidden rounded-ui border border-line px-2" data-test="clip-pane">
         <IconButton label="Delete clip" data-test="clip-action"><span aria-hidden="true">×</span></IconButton>
         <Select v-model="mode" size="sm" label="Mode" disabled data-test="clip-select"><option value="a">a</option><option value="b">b</option></Select>
+        <!-- menus/popovers/hints escape the pane too; a disabled Slider is really disabled (t3424) -->
+        <Dropdown label="Clip actions" data-test="clip-menu"><DropdownItem>Rename</DropdownItem></Dropdown>
+        <HelpPopover title="Legend" data-test="clip-help"><li>green = ready</li></HelpPopover>
+        <UiHint message="Hint text outside the pane" data-test="clip-hint" />
+        <Slider v-model="gain" label="Gain" disabled data-test="clip-slider" class="w-32" />
       </div>
     </section>
 
@@ -67,5 +72,6 @@ const on = ref(true)
 const name = ref('')
 const modal = ref(false)
 const mode = ref('a')
+const gain = ref(0)
 const demo = ref<'loading' | 'error' | 'empty' | 'data'>('data')
 </script>
