@@ -572,6 +572,8 @@ files become `outdated`, the layer tag `behind`), so it is a deliberate step:
 1. Green on the commit to release: `npm run gate` and `npm run gate:kit`.
 2. In `kit/UPGRADING.md`, rename the `## <last> -> next` heading to `## <last> -> X.Y.Z` (the notes written since the
    last release now belong to this one) — new notes after the release start a fresh `## X.Y.Z -> next` section.
+   Skipped, the notes reach only projects at or before `<last>`: a unit test (`source.spec.ts`, "the only `-> next`
+   step starts at the current version") fails once step 3 bumps the version, so run `npm run test:unit` after it.
 3. Bump the version in **both** places, to the same value: `package.json` (`version`) and the locked
    `kit/runtime/api/kit-version.ts` (`KIT_VERSION` — what `GET /version` of every app reports). A unit test
    (`runtime-api.spec.ts`, "kit version") fails while they differ. Run `npm install` so `package-lock.json` follows.

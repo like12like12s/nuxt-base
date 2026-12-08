@@ -190,6 +190,32 @@ describe('UPGRADING.md and the notes `update` prints', () => {
     }
   })
 
+  // t2347: a `-> next` heading left behind by a release (0.4.0 -> next shipped through 0.5.0..0.5.10) hides its notes
+  // from every project past <from>. A `-> next` <from> must be the version package.json says was released last, and
+  // the released steps must chain newest-first without gaps or overlaps.
+  it('UPGRADING.md: the only `-> next` step starts at the current version, released steps are ordered and real', () => {
+    const kitVersion = JSON.parse(readFileSync(join(KIT_ROOT, '..', 'package.json'), 'utf8')).version
+    const sections = parseUpgrading(readFileSync(join(KIT_ROOT, 'UPGRADING.md'), 'utf8'))
+    const open = sections.filter((s: any) => s.to === 'next')
+    expect(open.length, 'at most one -> next step').toBeLessThanOrEqual(1)
+    for (const s of open) expect(s.from, 'rename `## ' + s.from + ' -> next` to `-> <released version>` at release').toBe(kitVersion)
+    for (const [i, s] of sections.entries()) {
+      if (s.to !== 'next') expect(compareVersions(s.from, s.to), `${s.from} -> ${s.to}`).toBeLessThan(0)
+      if (s.to !== 'next') expect(compareVersions(s.to, kitVersion), `${s.from} -> ${s.to} past the kit version`).toBeLessThanOrEqual(0)
+      const older = sections[i + 1]
+      if (older) expect(compareVersions(older.to, s.from), `${older.from} -> ${older.to} sits below ${s.from} -> ${s.to}`).toBeLessThanOrEqual(0)
+    }
+  })
+
+  it('UPGRADING.md: projects between 0.4.1 and 0.5.5 get the 0.5.6 notes (arch guards, test tiers, fs.allow)', () => {
+    const kitVersion = JSON.parse(readFileSync(join(KIT_ROOT, '..', 'package.json'), 'utf8')).version
+    const steps = (at: string) => upgradeNotes({ root: KIT_ROOT, version: kitVersion }, at, false).map((s: any) => `${s.from} -> ${s.to}`)
+    for (const at of ['0.4.1', '0.5.0', '0.5.3', '0.5.5']) expect(steps(at), at).toContain('0.5.5 -> 0.5.6')
+    expect(steps('0.4.0')).toContain('0.4.0 -> 0.5.0')
+    expect(steps('0.5.0')).not.toContain('0.4.0 -> 0.5.0')
+    expect(steps('0.5.6')).not.toContain('0.5.5 -> 0.5.6')
+  })
+
   // fix4 B: the reference app's 0.2.0 -> 0.3.0 update needed things the section did not say, and two notes sent the
   // reader to "a freshly scaffolded project". Every gap found there is a note now, and no note needs a second project.
   it('the 0.2.0 -> 0.3.0 step is complete without a fresh scaffold, and 0.3.0 -> next lists this round\'s by-hand changes', () => {

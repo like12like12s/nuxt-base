@@ -5,7 +5,9 @@ has to change there is listed here, one section per version step, and `scaffold 
 crosses (`notes[]` with `--json`). Do them, then run the project's `npm run gate`.
 
 Format (parsed by `kit/lib/upgrading.mjs`): `## <from> -> <to>`, `<to>` = the next released version, or `next` while
-it is not released. One top-level bullet per change; start it with the file. Newest step first.
+it is not released. A `-> next` heading's `<from>` is always the current released version (package.json): at each
+release rename it to `-> <the new version>`, else every project past `<from>` never sees its notes (the repo gate checks it).
+One top-level bullet per change; start it with the file. Newest step first.
 
 The current form of any app-owned file — as this kit generates it for YOUR project (its kind, modules and answers) —
 is one command away, so no note needs a second, freshly scaffolded project to copy from:
@@ -27,7 +29,7 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
   `overrides`, then `npm install` — the `ws` advisory (high) covers everything below 8.23.0 and `miniflare`, which
   `wrangler` brings in, pins 8.21.0.
 
-## 0.4.0 -> next
+## 0.5.5 -> 0.5.6
 
 - `vitest.config.ts` (UI part; `ui/vitest.config.ts` in a fullstack app) — allow the real node_modules dir in Vite's
   `server.fs.allow`, else a run whose node_modules is a symlink to another checkout (ai verify's clean-checkout run)
@@ -71,6 +73,8 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
   `node tests/kit/tiers-check.mjs && ` ahead of the existing `gate` chain, and run
   `node tests/kit/tiers-check.mjs --init-baseline` once so the spec files that already exist are exempt from the
   naming rule. It no-ops (exit 0) in a project without a `tests/tiers.json`.
+## 0.4.0 -> 0.5.0
+
 - `api/tests/app.spec.ts` (kind `api` and fullstack): the query-string marker in the request-log test is now
   `zz-secret-zz` instead of `abc`. The assertion `expect(...).not.toContain(...)` runs on a log line that also
   carries the random hex trace id — an `abc` marker matched a trace id containing `abc` (~0.7% of ids) and made the
