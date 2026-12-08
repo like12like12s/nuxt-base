@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2347 — UPGRADING.md: stale `0.4.0 -> next` split per release; guard against a `-> next` left behind (rides v0.5.11)
+- Cause: the `## 0.4.0 -> next` heading was never renamed at v0.5.0..v0.5.10, so `upgradeNotes` (applies when project <= from) printed its 7 notes only to projects at <= 0.4.0 — kit-ref/card-shop-poc-style projects at 0.4.1..0.5.10 never saw the arch-guard, test-tier, tiers-check, heavy-run and fs.allow notes.
+- Fix: release of each note taken from `git log -S` on UPGRADING.md + `git tag --contains`: 6 notes first shipped in v0.5.6 -> `## 0.5.5 -> 0.5.6`; the `zz-secret-zz` marker note shipped in v0.5.0 -> `## 0.4.0 -> 0.5.0`. Format paragraph + README "Releasing" step 2 state the rule.
+- Guard: `source.spec.ts` — at most one `-> next` step and its <from> == package.json version (a release bump without the rename fails `gate`), released steps ordered newest-first with from < to <= kit version; second test pins 0.4.1/0.5.0/0.5.3/0.5.5 -> get `0.5.5 -> 0.5.6`. Both fail on the old file (replayed).
+- Sweep: only this one stale `-> next` heading in the file. `npm run gate` green (682 unit) · `test:smoke` 4/4.
+
 ### t2511 — explicit imports in Tooltip, Dropdown, Drawer, ConfirmModal (template mirror runs in plain Vite)
 - Why: video-agent (Vite SPA, no auto-imports) held 9 copies that differed from the layer only because the layer files relied on Nuxt auto-imports (vue APIs, sibling components). Same fix as t2109 (Btn) / t2510 (Modal): `import { ... } from 'vue'` in Tooltip, Dropdown, Drawer; `import Tooltip from './Tooltip.vue'` in Dropdown; `import Modal/Btn` in ConfirmModal. No behaviour change in Nuxt.
 - Mirror synced (`scripts/sync-templates.sh`, 26 in sync). `npm run gate` green (680 unit) · `test:smoke` 4/4.
