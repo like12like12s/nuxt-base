@@ -4,7 +4,7 @@
       :value="modelValue"
       :aria-label="label"
       @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
-      :class="['w-full appearance-none bg-zinc-800 border border-zinc-700 rounded-lg focus:outline-none focus:border-zinc-600 transition', sizes[size]]"
+      :class="['w-full appearance-none bg-zinc-800 border border-zinc-700 rounded-lg focus:outline-none focus-visible:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-500/40 transition', sizes[size]]"
     >
       <slot />
     </select>
@@ -21,7 +21,7 @@ withDefaults(defineProps<{ modelValue: string | number; label?: string; size?: '
 defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const sizes = {
-  md: 'px-3 py-2 pr-8 text-sm',
+  md: 'h-9 px-3 py-0 pr-8 text-sm', // h-9 = Input/Btn md height, so mixed form rows line up (ported from roomfit, t2110)
   sm: 'px-2.5 py-1 pr-7 text-xs',
 }
 const chevron = {

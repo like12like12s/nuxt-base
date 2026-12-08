@@ -4,6 +4,9 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2110 — Tabs tablist a11y, Input/Select focus-visible ring, Select md h-9 (merged by t2527, rides v0.5.11)
+- 2026-12-04 Ported back from roomfit (t2110, kit-drift): Tabs = WAI-ARIA tablist (role tablist/tab, aria-selected, roving tabindex, Left/Right arrows move selection + focus) + overflow-y-hidden (no 1px vertical scrollbar from border-b-2 -mb-px); Input/Select draw their own focus-visible ring (their focus:outline-none also suppressed base.css :focus-visible, so keyboard focus was only a border shade); Select md fixed h-9 to line up with Input/Btn in mixed form rows. Unit tests added. On release: scripts/sync-templates.sh (mirror drift), then bump consumers (roomfit waits on it).
+
 ### t2347 — UPGRADING.md: stale `0.4.0 -> next` split per release; guard against a `-> next` left behind (rides v0.5.11)
 - Cause: the `## 0.4.0 -> next` heading was never renamed at v0.5.0..v0.5.10, so `upgradeNotes` (applies when project <= from) printed its 7 notes only to projects at <= 0.4.0 — kit-ref/card-shop-poc-style projects at 0.4.1..0.5.10 never saw the arch-guard, test-tier, tiers-check, heavy-run and fs.allow notes.
 - Fix: release of each note taken from `git log -S` on UPGRADING.md + `git tag --contains`: 6 notes first shipped in v0.5.6 -> `## 0.5.5 -> 0.5.6`; the `zz-secret-zz` marker note shipped in v0.5.0 -> `## 0.4.0 -> 0.5.0`. Format paragraph + README "Releasing" step 2 state the rule.
