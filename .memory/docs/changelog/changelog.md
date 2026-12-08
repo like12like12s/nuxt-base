@@ -4,6 +4,13 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2527 — release v0.5.11 (t2110 merge + t2166/t2290/t2347/t2511); roomfit on v0.5.11
+- Merged branch t2110-tabs-a11y (b6694ec; changelog conflict only), `scripts/sync-templates.sh` synced Input/Select/Tabs into the mirror (26 in sync).
+- Release per kit/README "Releasing": gate:kit 21/21 before (heavy-run queue 75 twice, then ran), UPGRADING `0.5.10 -> next` -> `0.5.10 -> 0.5.11`, package.json + KIT_VERSION 0.5.11, tag v0.5.11 pushed (606f69b).
+- The bump turned the t2290 test 'an app-owned package.json fix is in a section every live project crosses' red: it used the current kit version as a project version, true only while that version was the unreleased `-> next` step. Pinned it to 0.5.10 (last release before the fix) in 6b0689d. Sweep: no other source.spec case uses the kit version as a project version (unit 686 green after the bump).
+- Consumer: roomfit web extends v0.5.11 (ec715bf): build pulled the 0.5.11 layer (tablist in bundle), Pilot restart roomfit-web, `npm test` green incl. smoke e2e on :3086. Other consumers stay on v0.5.10 until their own kit-drift/bump.
+- `npm run gate` 686 unit · `test:smoke` 4/4.
+
 ### t2110 — Tabs tablist a11y, Input/Select focus-visible ring, Select md h-9 (merged by t2527, rides v0.5.11)
 - 2026-12-04 Ported back from roomfit (t2110, kit-drift): Tabs = WAI-ARIA tablist (role tablist/tab, aria-selected, roving tabindex, Left/Right arrows move selection + focus) + overflow-y-hidden (no 1px vertical scrollbar from border-b-2 -mb-px); Input/Select draw their own focus-visible ring (their focus:outline-none also suppressed base.css :focus-visible, so keyboard focus was only a border shade); Select md fixed h-9 to line up with Input/Btn in mixed form rows. Unit tests added. On release: scripts/sync-templates.sh (mirror drift), then bump consumers (roomfit waits on it).
 
