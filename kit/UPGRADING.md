@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.10 -> next
+## 0.5.10 -> 0.5.11
 
 - `package.json` of the UI (`ui/package.json` in a fullstack app): add `"@mapbox/node-pre-gyp": { "tar": "^8.0.5" }`
   to `overrides` (merge it with the entries you already have, if any), then `npm install` — the node-tar advisories
