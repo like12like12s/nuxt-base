@@ -4,6 +4,14 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t2546 — Tooltip teleports to body; Select attrs reach the native <select> (unreleased, rides the next tag)
+- Cause (Tooltip): the bubble was `absolute` inside the trigger span, so any overflow:hidden/auto ancestor (video-agent MediaBin, scroll panes, table cells) clipped it; and every mounted instance kept a document capture-scroll + window resize listener that called getBoundingClientRect/offsetWidth — N forced layout reads per scroll for a page of N row actions, even with no tooltip open.
+- Fix: bubble is `<Teleport to="body">`, `position: fixed` in viewport coords, rendered only while hovered/focused (v-if); scroll/resize listeners + the aria-expanded MutationObserver attach on show and detach on hide; repositioning coalesced to one rAF per frame; z-[300] (above SearchSpotlight z-[200]). Same clamp/flip rules as t1307/t1325/t1329. Show/hide now via mouseenter/leave + focusin/out (group-hover cannot reach a teleported node).
+- Cause (Select): root `<div>` received fallthrough attrs, so `:disabled` (video-agent AutoEditPanel.vue:86), name, data-* landed on the div and the native select stayed usable. Fix: inheritAttrs false, class/style on the wrapper, the rest on `<select>`; `disabled:opacity-50 cursor-not-allowed`.
+- Tests: unit Tooltip block rewritten for body-level bubble (nothing at rest, hover + focus, escapes an overflow-hidden parent, scroll listener count 0 for 3 idle instances, clamp/flip geometry, rAF reposition, aria-expanded hide) + Select attrs test; e2e @smoke 'Tooltip escapes an overflow:hidden pane; a disabled Select is really disabled' on a new playground clip-pane section — replayed on the old components: fails (bubble clipped: hit-test at its centre is not the bubble). gate 690 unit green, test:smoke 5/5. Mirror synced (scripts/sync-templates.sh).
+- Sweep: Dropdown menu, HelpPopover, UiHint have the same absolute-inside-trigger clipping; HelpPopover leaks a document click listener per mount; Slider root div has the Select attr bug -> t3424.
+- Consumers with local copies (video-agent, bench-llm, agent-monitor, dcasim) pick this up via kit-drift; layer consumers on the next release.
+
 ### t2527 — release v0.5.11 (t2110 merge + t2166/t2290/t2347/t2511); roomfit on v0.5.11
 - Merged branch t2110-tabs-a11y (b6694ec; changelog conflict only), `scripts/sync-templates.sh` synced Input/Select/Tabs into the mirror (26 in sync).
 - Release per kit/README "Releasing": gate:kit 21/21 before (heavy-run queue 75 twice, then ran), UPGRADING `0.5.10 -> next` -> `0.5.10 -> 0.5.11`, package.json + KIT_VERSION 0.5.11, tag v0.5.11 pushed (606f69b).
