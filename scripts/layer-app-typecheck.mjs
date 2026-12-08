@@ -11,7 +11,7 @@
 //     --force  run even with no layer change since the tag     --keep  leave the temp app for inspection
 // Exit: 0 pass or skipped, 1 typecheck/install failed, 2 usage.
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,23 +27,34 @@ try {
   process.exit(2)
 }
 
+// -z: raw NUL-separated paths (the default C-quotes non-ASCII names, which would never match a layer dir)
 const git = (args) => {
-  const r = spawnSync('git', args, { cwd: REPO, encoding: 'utf8' })
-  return r.status === 0 ? r.stdout.trim() : null
+  const r = spawnSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: REPO, encoding: 'utf8' })
+  return r.status === 0 ? r.stdout : null
 }
-const lines = (out) => (out ? out.split('\n').filter(Boolean) : [])
+const paths = (out) => out.split('\0').filter(Boolean)
 
-const tag = git(['describe', '--tags', '--abbrev=0'])
+// Release tags only (vX.Y.Z) — a backup/* tag on HEAD must not hide unreleased layer changes.
+const tag = git(['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'])?.trim()
 if (!flags.force && tag) {
-  const changed = layerChanges([
-    ...lines(git(['diff', '--name-only', tag])), // tag -> working tree: commits + staged + unstaged
-    ...lines(git(['ls-files', '--others', '--exclude-standard'])),
-  ])
-  if (!changed.length) {
+  const diff = git(['diff', '--name-only', '-z', tag]) // tag -> working tree: commits + staged + unstaged
+  const untracked = git(['ls-files', '-z', '--others', '--exclude-standard'])
+  // git failing (shallow clone, ownership) is not "nothing changed": fall through and run the check
+  const changed = diff === null || untracked === null ? null : layerChanges([...paths(diff), ...paths(untracked)])
+  if (changed === null) console.log(`layer-app-typecheck: could not list changes since ${tag} — running the check`)
+  else if (!changed.length) {
     console.log(`layer-app-typecheck: SKIPPED — no layer file changed since ${tag} (--force to run anyway)`)
     process.exit(0)
   }
-  console.log(`layer-app-typecheck: ${changed.length} layer file(s) changed since ${tag}, e.g. ${changed.slice(0, 3).join(', ')}`)
+  else console.log(`layer-app-typecheck: ${changed.length} layer file(s) changed since ${tag}, e.g. ${changed.slice(0, 3).join(', ')}`)
+}
+
+// spawnSync blocks signal handlers, so a run killed mid-install leaves its temp app (with node_modules) behind:
+// remove those leftovers (older than 2 h — never a run still in progress) before starting.
+for (const name of readdirSync(tmpdir())) {
+  if (!name.startsWith('nuxt-base-layer-app-')) continue
+  const dir = join(tmpdir(), name)
+  try { if (Date.now() - statSync(dir).mtimeMs > 2 * 3600_000) rmSync(dir, { recursive: true, force: true }) } catch { /* another run's, or gone */ }
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'nuxt-base-layer-app-'))
@@ -57,9 +68,16 @@ const step = (label, cmd, args, opts = {}) => {
     return r.stdout
   }
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
-  const errors = out.split('\n').filter((l) => /error TS\d+/.test(l))
+  // each `error TS` line plus its indented continuation (the "Type X is not assignable to Y" chain)
+  const errors = []
+  let inError = false
+  for (const l of out.split('\n')) {
+    if (/error TS\d+/.test(l)) inError = true
+    else if (!/^\s+\S/.test(l)) inError = false
+    if (inError) errors.push(l)
+  }
   console.error(`  FAIL ${label} (${secs}s, exit ${r.status ?? r.signal ?? r.error?.message})`)
-  console.error((errors.length ? errors.slice(0, 20) : out.split('\n').slice(-30)).join('\n'))
+  console.error((errors.length ? errors.slice(0, 40) : out.split('\n').slice(-30)).join('\n'))
   if (!flags.keep) rmSync(tmp, { recursive: true, force: true })
   else console.error(`  temp app kept: ${app}`)
   process.exit(1)
