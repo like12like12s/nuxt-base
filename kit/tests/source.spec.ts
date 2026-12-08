@@ -182,9 +182,11 @@ describe('UPGRADING.md and the notes `update` prints', () => {
   // t2290: a by-hand fix for an app-owned file has to reach the projects that already exist. `update` prints only
   // the sections whose <from> is at or above the project's version, so a note for every live project sits under the
   // newest release — under an old `-> next` heading a project past that version never sees it again.
+  // '0.5.10' = the last release before the fix shipped (0.5.11); pinned, not the current kit version, so the test
+  // stays true after later releases (a project already at 0.5.11+ has the fix and correctly gets no note).
   it('an app-owned package.json fix is in a section every live project crosses', () => {
     const kitVersion = JSON.parse(readFileSync(join(KIT_ROOT, '..', 'package.json'), 'utf8')).version
-    for (const at of ['0.1.0', '0.4.0', '0.4.1', kitVersion]) {
+    for (const at of ['0.1.0', '0.4.0', '0.4.1', '0.5.10']) {
       const notes = upgradeNotes({ root: KIT_ROOT, version: kitVersion }, at, true).map((s: any) => s.items.join('\n')).join('\n')
       expect(notes, at).toContain('"@mapbox/node-pre-gyp": { "tar": "^8.0.5" }')
     }
