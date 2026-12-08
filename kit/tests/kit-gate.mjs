@@ -13,7 +13,7 @@
 // after a failure or Ctrl-C. `--keep` leaves the dirs for inspection. Starts nothing outside its own child processes.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -106,6 +106,23 @@ function cleanupAll() {
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { cleanupAll(); process.exit(130) })
 
 class StepError extends Error {}
+
+// A failed e2e step leaves Playwright's error-context.md (the page's aria snapshot at the moment of failure) in
+// test-results/ — the only record of what the page showed instead. The temp dir is removed on exit, so a one-off
+// failure in a hub verify was undiagnosable (t3418): print the snapshots with the failure.
+function playwrightContexts(dir) {
+  let out = ''
+  for (const part of ['', 'ui', 'api']) {
+    const results = join(dir, part, 'test-results')
+    if (!existsSync(results)) continue
+    for (const rel of readdirSync(results, { recursive: true })) {
+      if (!String(rel).endsWith('error-context.md')) continue
+      const lines = readFileSync(join(results, rel), 'utf8').split('# Test source')[0].trimEnd().split('\n')
+      out += `\n--- ${join(part, 'test-results', String(rel))} ---\n${lines.slice(0, 80).join('\n')}${lines.length > 80 ? `\n… ${lines.length - 80} more lines` : ''}`
+    }
+  }
+  return out
+}
 
 // A MySQL server for the combos that need one. Returns a server URL (no database) or null.
 async function provideMysql() {
@@ -531,7 +548,7 @@ async function gateCombo(combo, index) {
   } catch (e) {
     if (!(e instanceof StepError)) appendFileSync(log, `\n${e.stack}\n`)
     const tail = readFileSync(log, 'utf8').trimEnd().split('\n').slice(-60).join('\n')
-    return { combo, ok: false, seconds: Math.round((Date.now() - started) / 1000), step, message: e.message, tail, log }
+    return { combo, ok: false, seconds: Math.round((Date.now() - started) / 1000), step, message: e.message, tail: tail + playwrightContexts(dir), log }
   } finally {
     await dropSchemas(`test_gate_${process.pid}_${index}`)
     if (!flags.keep) { rmSync(tmp, { recursive: true, force: true }); dirs.delete(tmp) }
