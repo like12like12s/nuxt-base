@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.11 -> next
+## 0.5.11 -> 0.5.12
 
 - `docker/docker-compose.yml` and `.env` of a `fullstack` app with `auth` (t2951) — the locked auth bridge now also
   requires the forward-auth proxy's own hop secret: the proxy's address (AUTH_BRIDGE_TRUSTED_PROXIES) names a whole
