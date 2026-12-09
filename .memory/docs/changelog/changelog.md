@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t1705 — remaining Nuxt 4 apps split into one task each
+- Already on the layer (done elsewhere): mymeals/ui (v0.5.10), roomfit/web (v0.5.11). poke = archived → skipped.
+- New tasks: t3520 gitrev/ui, t3521 home-panel, t3522 orbit (all TW3 via @nuxtjs/tailwindcss), t3523 price-compare (TW4, ssr:true public — must override layer ssr:false/color-scheme dark).
+- phone-dashboard = tether (registry path ~/projects/phone-dashboard, Nuxt 3) → waits on t2428 (user decides the Nuxt 4 major). wellness = external project → skipped.
+- shipper/ui, tutor, firsthep-web: unregistered, no git → asked the user (ask qeb5331c8, provisional: skip). firsthep-web writes data/blog.db today but has no services.json entry.
+
 ### t3426 — `test:layer-app`: the layer typechecks inside a scaffolded nuxt-app before release (T1, ai verify)
 - Cause of the gap: `npm run typecheck` checks the layer through playground/, which resolves the layer's own node_modules — one copy of vue's types. A scaffolded app extending the local layer has its own copy, so t2546's Select (`$attrs.style` on an element) failed `nuxt typecheck` there with TS2345 and only gate:kit (T2, `kit/**` changes) saw it.
 - `scripts/layer-app-typecheck.mjs` (`npm run test:layer-app`): scaffold nuxt-app with layerRef = this working tree -> `npm install --prefer-offline` -> `npm run typecheck`; prints the TS errors on failure. Self-skips when no layer path (`scripts/lib/layer-paths.mjs`: app/ server/ shared/ modules/ public/ nuxt.config.ts package.json) changed since the latest tag (commits + working tree + untracked); `--force`, `--keep`. Wired into the usage.md `ai-verify:` (T1) line — about 35-75 s while unreleased layer changes exist, 0 s otherwise. Chosen over fullOn `app/**` (would run all of gate:kit on every component edit).
