@@ -75,6 +75,9 @@ export interface AuthBridge {
 
 const csv = (value: string | undefined): string[] => (value ?? '').split(',').map((part) => part.trim()).filter(Boolean)
 const HEADER_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/
+// Headers HTTP itself (or every client) uses: the bridge deletes the hop header from every request, so naming one of
+// these would break or rewrite ordinary traffic.
+const NEVER_HOP: ReadonlySet<string> = new Set(['accept', 'accept-encoding', 'accept-language', 'connection', 'content-encoding', 'content-length', 'expect', 'keep-alive', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade'])
 const digest = (value: string) => createHash('sha256').update(value).digest()
 // Compared through a digest: no timing tells how much of a guess was right, or its length.
 const safeEqual = (a: string, b: string): boolean => timingSafeEqual(digest(a), digest(b))
@@ -118,9 +121,11 @@ export function createAuthBridge(options: AuthBridgeOptions = {}): AuthBridge {
   const known = new Set([...Object.values(HEADER_PRESETS).flatMap((set) => Object.values(set)), ...passOn])
 
   const hopHeader = options.hopHeader?.trim().toLowerCase() || DEFAULT_HOP_HEADER
-  if (!HEADER_NAME.test(hopHeader) || NEVER_IDENTITY.has(hopHeader) || hopHeader === PROXY_SECRET_HEADER || known.has(hopHeader)) throw new AuthBridgeConfigError(`AUTH_BRIDGE_HOP_HEADER: "${options.hopHeader}" cannot carry the hop secret`)
+  // The value is not echoed: an operator who swapped two settings would otherwise print the secret into the log.
+  if (!HEADER_NAME.test(hopHeader) || NEVER_IDENTITY.has(hopHeader) || NEVER_HOP.has(hopHeader) || hopHeader === PROXY_SECRET_HEADER || known.has(hopHeader)) throw new AuthBridgeConfigError('AUTH_BRIDGE_HOP_HEADER cannot carry the hop secret (a plain header name: letters, digits, dashes; not an identity, secret or HTTP header)')
   // Both names are removed from every request: a hop secret never travels on to the API.
   const hopHeaders = new Set([hopHeader, DEFAULT_HOP_HEADER])
+  for (const name of passOn) if (hopHeaders.has(name)) throw new AuthBridgeConfigError(`AUTH_HEADER_*: "${name}" carries the hop secret, not an identity`)
 
   const entries = [...(options.trustedProxies ?? [])].map((entry) => entry.trim()).filter(Boolean)
   const secret = options.secret?.trim() ?? ''
@@ -200,11 +205,16 @@ export function authBridgeFromEnv(env: Record<string, string | undefined> = proc
     return bridge
   } catch (error) {
     report(`auth bridge: off — ${error instanceof Error ? error.message : String(error)}; identities from the proxy are not passed on to the API`)
-    // Fail closed: strip everything, vouch for nothing — the configured hop header too, when that name is usable.
-    try {
-      return createAuthBridge({ hopHeader: options.hopHeader })
-    } catch {
-      return createAuthBridge({})
-    }
+    // Fail closed: strip everything, vouch for nothing — also the names this configuration meant to use (a hop header
+    // or identity header the checks refused), else the proxy's hop secret or a client's copy of a custom identity
+    // header would reach the API. Names that mean something on every request (Authorization, …) stay untouched.
+    const off = createAuthBridge({})
+    const extra = new Set([options.hopHeader, ...Object.values(options.names ?? {})].map((name) => name?.trim().toLowerCase() ?? '').filter((name) => name && !NEVER_IDENTITY.has(name) && !NEVER_HOP.has(name)))
+    const strip = ((headers: RequestHeaders, peer: string | undefined, rawHeaders?: readonly string[]): boolean => {
+      for (const header of Object.keys(headers)) if (extra.has(header.toLowerCase())) delete headers[header]
+      return off(headers, peer, rawHeaders)
+    }) as AuthBridge
+    strip.describe = off.describe
+    return strip
   }
 }

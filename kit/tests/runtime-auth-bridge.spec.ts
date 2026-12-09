@@ -116,6 +116,35 @@ describe('auth bridge', () => {
     }
   })
 
+  // Off after a config error: what the configuration named as hop / identity headers is still removed, so neither the
+  // proxy's hop secret nor a client's copy of a custom identity header reaches the API.
+  it('turned off by a bad setting, it still removes the hop header and custom identity headers it was given', () => {
+    const cases: [Record<string, string>, Record<string, string>][] = [
+      [{ ...ENV, AUTH_PROXY_SECRET: 'short', AUTH_BRIDGE_HOP_HEADER: 'x-proxy-hop' }, { 'x-proxy-hop': HOP }],
+      [{ ...ENV, AUTH_BRIDGE_HOP_HEADER: 'X_Proxy_Hop' }, { x_proxy_hop: HOP }], // a name the bridge refuses
+      [{ ...ENV, AUTH_HEADER_PRESET: 'nope', AUTH_HEADER_USERNAME: 'x-my-user' }, { 'x-my-user': 'mallory' }],
+    ]
+    for (const [env, sent] of cases) {
+      const said: string[] = []
+      const off = authBridgeFromEnv(env, (message) => said.push(message))
+      const headers: Record<string, string> = { ...sent, accept: 'application/json', authorization: 'Bearer kit_abc' }
+      expect(off(headers, PROXY), JSON.stringify(env)).toBe(false)
+      expect(headers).toEqual({ accept: 'application/json', authorization: 'Bearer kit_abc' })
+      expect(said.join('\n')).toMatch(/^auth bridge: off — /)
+      expect(said.join('\n')).not.toContain(HOP)
+    }
+    // a header HTTP needs on every request cannot be the hop header (it would be deleted from all traffic)
+    for (const name of ['content-length', 'Transfer-Encoding', 'connection', 'accept']) {
+      expect(() => createAuthBridge({ trustedProxies: [PROXY], secret: SECRET, hopSecret: HOP, hopHeader: name }), name).toThrow(/AUTH_BRIDGE_HOP_HEADER/)
+    }
+    // the secret pasted into the header setting is never echoed
+    const said: string[] = []
+    authBridgeFromEnv({ ...ENV, AUTH_BRIDGE_HOP_HEADER: `${HOP}${HOP}` }, (message) => said.push(message))
+    expect(said.join('\n')).not.toContain(HOP)
+    // an identity header may not be the hop header
+    expect(() => createAuthBridge({ trustedProxies: [PROXY], secret: SECRET, hopSecret: HOP, hopHeader: 'x-proxy-hop', names: { username: DEFAULT_HOP_HEADER } })).toThrow(/carries the hop secret/)
+  })
+
   // K-L5 (review 2): a second Remote-User from the trusted proxy reached the API as the subject "alice, bob".
   it('an identity header that is repeated, or a user name / uid / email with a comma, is not vouched for: nothing is passed on', () => {
     const remote = createAuthBridge({ trustedProxies: [PROXY], secret: SECRET, hopSecret: HOP, preset: 'remote' })

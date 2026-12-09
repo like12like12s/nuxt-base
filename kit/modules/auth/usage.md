@@ -108,7 +108,9 @@ AUTH_PROXY_SECRET      a shared secret (>= 16 random characters, `openssl rand -
 - **remove** the hop header from what the client sent and add its own: `X-Intzone-Proxy-Secret:
   <AUTH_BRIDGE_HOP_SECRET>` (or the header named in `AUTH_BRIDGE_HOP_HEADER`). With IntZone: put the value in the
   proxy's env file, then `int upstream-header <app> X-Intzone-Proxy-Secret <ENV>` — it does both. It never needs
-  `AUTH_PROXY_SECRET`.
+  `AUTH_PROXY_SECRET`. The hop secret proves "came through the proxy", not "went through forward-auth": every route
+  of the proxy that adds it must also strip the identity headers a client sent — also a path or a whole app with
+  single sign-on bypassed or switched off.
 <!-- @kit:else -->
 - when `AUTH_PROXY_SECRET` is used: add it as `x-auth-proxy-secret` on the forwarded request.
 <!-- @kit:end -->
