@@ -31,9 +31,12 @@ services:
       API_URL: http://api:3000   # the `api` service over the compose network, no host port involved
       # @kit:if auth
       # Auth bridge of the /api proxy: the identity the forward-auth proxy vouches for reaches the API only when the
-      # request's TCP peer is that proxy; then the secret the API expects is added. Both empty = nothing is passed on.
+      # request's TCP peer is that proxy AND it carries the proxy's hop secret; then the secret the API expects is
+      # added. Any of the three empty = nothing is passed on.
       AUTH_PROXY_SECRET: ${AUTH_PROXY_SECRET:-}
       AUTH_BRIDGE_TRUSTED_PROXIES: ${AUTH_BRIDGE_TRUSTED_PROXIES:-}
+      AUTH_BRIDGE_HOP_SECRET: ${AUTH_BRIDGE_HOP_SECRET:-}
+      AUTH_BRIDGE_HOP_HEADER: ${AUTH_BRIDGE_HOP_HEADER:-}
       AUTH_HEADER_PRESET: ${AUTH_HEADER_PRESET:-}
       AUTH_HEADER_USERNAME: ${AUTH_HEADER_USERNAME:-}
       AUTH_HEADER_UID: ${AUTH_HEADER_UID:-}

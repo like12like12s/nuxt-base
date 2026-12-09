@@ -18,6 +18,21 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.11 -> next
+
+- `docker/docker-compose.yml` and `.env` of a `fullstack` app with `auth` (t2951) — the locked auth bridge now also
+  requires the forward-auth proxy's own hop secret: the proxy's address (AUTH_BRIDGE_TRUSTED_PROXIES) names a whole
+  host, so any other process there could forge identity headers. Until it is set, signed-in users get 401 (service
+  tokens still work). Steps: add `AUTH_BRIDGE_HOP_SECRET: ${AUTH_BRIDGE_HOP_SECRET:-}` and
+  `AUTH_BRIDGE_HOP_HEADER: ${AUTH_BRIDGE_HOP_HEADER:-}` to the `ui` service's `environment` (take the current form
+  with `scaffold update --show docker/docker-compose.yml`), and the two keys to `docker/env.example` and
+  `ui/.env.example`; generate a value (`openssl rand -hex 32`, not the AUTH_PROXY_SECRET value) into `/srv/<app>/.env`
+  and give the same value to the proxy, which strips any client copy and adds it on the hop — IntZone: an env var in
+  the proxy's env file, then `int upstream-header <app> X-Intzone-Proxy-Secret <ENV>`; another header name = set
+  `AUTH_BRIDGE_HOP_HEADER`. An app that already did this by hand (an app-owned guard in front of the bridge): drop
+  it and rename its env key to `AUTH_BRIDGE_HOP_SECRET`. Take `ui/tests/unit/auth-bridge.spec.ts` again with
+  `scaffold update --show`. Check: from the proxy's host, straight to the UI port with a forged identity header = 401.
+
 ## 0.5.10 -> 0.5.11
 
 - `package.json` of the UI (`ui/package.json` in a fullstack app): add `"@mapbox/node-pre-gyp": { "tar": "^8.0.5" }`

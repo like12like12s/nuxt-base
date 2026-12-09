@@ -59,10 +59,12 @@ the boot.
 The proxy talks to the UI server, and the UI server is the only caller of the API. Its `/api` proxy carries the
 **auth bridge** (`{{kit.uiDir}}/server/kit/auth-bridge.ts`): for every request it removes whatever the client sent
 under an identity header name or as `x-auth-proxy-secret`, and only when the request's TCP peer is the forward-auth
-proxy does it pass the proxy's identity headers on and add the secret the API checks. The proxy itself needs no
-special configuration beyond forward-auth with the header preset above.
+proxy **and** it carries the proxy's own hop secret does it pass the proxy's identity headers on and add the secret
+the API checks. The address alone is not proof: it names a whole host, and every other process there (or a container
+on the same network) can reach the UI server from it with forged identity headers. The hop secret is what only the
+proxy holds; the bridge removes it from every request, so it never reaches the API.
 
-The secret is added to **every** request that comes from the trusted proxy's address — also one without identity
+The secret is added to **every** request that comes from the trusted proxy with its hop secret — also one without identity
 headers (a path the identity provider lets through unauthenticated): the secret says "this came through the proxy",
 the identity headers say who. Such a request is anonymous at the API, and it is treated as coming through the proxy
 (its `traceparent` and forwarded client address are believed). So `AUTH_BRIDGE_TRUSTED_PROXIES` must name the proxy
@@ -74,10 +76,13 @@ and says so, as the API refuses to boot.
 ```
 AUTH_PROXY_SECRET             UI + API   the same value, >= 16 random characters (`openssl rand -base64 32`)
 AUTH_BRIDGE_TRUSTED_PROXIES   UI         address / CIDR of the forward-auth proxy as the UI server sees the TCP peer
+AUTH_BRIDGE_HOP_SECRET        UI + proxy >= 16 random characters, NOT the AUTH_PROXY_SECRET value; the proxy adds it on
+                                         its hop to the UI server (step 3)
+AUTH_BRIDGE_HOP_HEADER        UI         the header it travels in — default `x-intzone-proxy-secret`
 AUTH_HEADER_PRESET            UI + API   see 1.
 ```
 
-Both of the first two are required: with either missing the bridge passes nothing on (it says so at boot) and every
+The first three are required: with any missing the bridge passes nothing on (it says so at boot) and every
 request reaches the API anonymous or with its own `Authorization: Bearer` token. Leave `AUTH_TRUSTED_PROXIES` of the
 API empty — its peer is the UI server; the secret is what it checks. With the container preset all three live in
 the one `.env` next to the compose file, which hands them to both services.
@@ -100,7 +105,10 @@ AUTH_PROXY_SECRET      a shared secret (>= 16 random characters, `openssl rand -
   the request — a forward-auth integration that only *adds* headers lets a client's own copy through on paths the
   provider does not answer for;
 <!-- @kit:if kind:fullstack -->
-- nothing else: it does not need to know the secret.
+- **remove** the hop header from what the client sent and add its own: `X-Intzone-Proxy-Secret:
+  <AUTH_BRIDGE_HOP_SECRET>` (or the header named in `AUTH_BRIDGE_HOP_HEADER`). With IntZone: put the value in the
+  proxy's env file, then `int upstream-header <app> X-Intzone-Proxy-Secret <ENV>` — it does both. It never needs
+  `AUTH_PROXY_SECRET`.
 <!-- @kit:else -->
 - when `AUTH_PROXY_SECRET` is used: add it as `x-auth-proxy-secret` on the forwarded request.
 <!-- @kit:end -->
@@ -115,12 +123,21 @@ app.example.com {
         # whatever a client sent under these names is dropped before anything else looks at the request
         request_header -X-Authentik-*
         request_header -x-auth-proxy-secret
+<!-- @kit:if kind:fullstack -->
+        request_header -X-Intzone-Proxy-Secret
+<!-- @kit:end -->
         reverse_proxy /outpost.goauthentik.io/* <outpost>:9000
         forward_auth <outpost>:9000 {
             uri /outpost.goauthentik.io/auth/caddy
             copy_headers X-Authentik-Username X-Authentik-Uid X-Authentik-Email X-Authentik-Name X-Authentik-Groups
         }
+<!-- @kit:if kind:fullstack -->
+        reverse_proxy <app>:<port> {
+            header_up X-Intzone-Proxy-Secret {env.APP_PROXY_HOP_SECRET}
+        }
+<!-- @kit:else -->
         reverse_proxy <app>:<port>
+<!-- @kit:end -->
     }
 }
 ```
@@ -135,5 +152,13 @@ application bound to it, the provider added to the outpost / gateway the proxy a
 curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Authentik-Username: admin' https://<app>/api/v1/me
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Remote-User: admin' -H 'x-auth-proxy-secret: guess' https://<app>/api/v1/me
 ```
+<!-- @kit:if kind:fullstack -->
+
+And from a shell on the proxy's own host, straight to the UI server's port (the trusted address, no hop secret) — 401:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Authentik-Username: admin' -H 'Remote-User: admin' http://<ui-host>:<ui-port>/api/v1/me
+```
+<!-- @kit:end -->
 
 Never set `AUTH_DEV_MODE` on a deployed instance.

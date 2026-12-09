@@ -176,7 +176,32 @@
               "fullstack"
             ]
           },
-          "description": "Addresses / CIDR ranges of the forward-auth proxy as the UI server sees the TCP peer, comma-separated. Only requests from there have their identity headers passed on to the API; empty = none are"
+          "description": "Addresses / CIDR ranges of the forward-auth proxy as the UI server sees the TCP peer, comma-separated. Only requests from there that also carry AUTH_BRIDGE_HOP_SECRET have their identity headers passed on to the API; empty = none are"
+        },
+        {
+          "key": "AUTH_BRIDGE_HOP_SECRET",
+          "required": false,
+          "secret": true,
+          "generated": true,
+          "example": "",
+          "when": {
+            "kind": [
+              "fullstack"
+            ]
+          },
+          "description": "Secret only the forward-auth proxy holds: it strips any client copy and adds it on its hop to the UI server (IntZone: `int upstream-header <app> X-Intzone-Proxy-Secret <ENV>`), >= 16 chars, different from AUTH_PROXY_SECRET. The proxy's address alone names a whole host, so without it nothing is passed on to the API"
+        },
+        {
+          "key": "AUTH_BRIDGE_HOP_HEADER",
+          "required": false,
+          "secret": false,
+          "example": "",
+          "when": {
+            "kind": [
+              "fullstack"
+            ]
+          },
+          "description": "Header the proxy sends AUTH_BRIDGE_HOP_SECRET in. Default x-intzone-proxy-secret"
         },
         {
           "key": "AUTH_HEADER_PRESET",

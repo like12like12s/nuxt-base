@@ -109,9 +109,11 @@ describe('auth module', () => {
     for (const kind of ['api', 'fullstack']) {
       const { dir, r } = scaffold(['--kind', kind, '--with', 'auth,notify', '--deploy', 'container'])
       const env = read(dir, 'docker/env.example')
-      expect(env.match(/^# kit:generated .*$/gm), kind).toEqual(['# kit:generated AUTH_PROXY_SECRET'])
-      expect(env).toMatch(/^AUTH_PROXY_SECRET=$/m)
-      expect(r.json.env.filter((e: any) => e.generated)).toEqual([{ key: 'AUTH_PROXY_SECRET', required: false, secret: true, generated: true }])
+      // fullstack: the UI's auth bridge also needs the proxy's hop secret, generated on the host too
+      const generated = kind === 'fullstack' ? ['AUTH_BRIDGE_HOP_SECRET', 'AUTH_PROXY_SECRET'] : ['AUTH_PROXY_SECRET']
+      expect(env.match(/^# kit:generated .*$/gm), kind).toEqual([`# kit:generated ${generated.join(' ')}`])
+      for (const key of generated) expect(env).toMatch(new RegExp(`^${key}=$`, 'm'))
+      expect(r.json.env.filter((e: any) => e.generated).sort((a: any, b: any) => a.key.localeCompare(b.key))).toEqual(generated.map((key) => ({ key, required: false, secret: true, generated: true })))
       // a secret someone else issues (a token of another service) is not generated
       expect(r.json.env.find((e: any) => e.key === 'NOTIFIER_TOKEN')).toEqual({ key: 'NOTIFIER_TOKEN', required: false, secret: true })
       // what deploy tooling reads stays where it is
@@ -140,13 +142,14 @@ describe('auth module', () => {
 
     it('env: the UI needs the secret and the proxy address; compose hands the one .env to both services', () => {
       const ui = read(dir, 'ui/.env.example')
-      for (const key of ['AUTH_PROXY_SECRET', 'AUTH_BRIDGE_TRUSTED_PROXIES', 'AUTH_HEADER_PRESET']) expect(ui).toMatch(new RegExp(`^${key}=$`, 'm'))
+      for (const key of ['AUTH_PROXY_SECRET', 'AUTH_BRIDGE_TRUSTED_PROXIES', 'AUTH_BRIDGE_HOP_SECRET', 'AUTH_BRIDGE_HOP_HEADER', 'AUTH_HEADER_PRESET']) expect(ui).toMatch(new RegExp(`^${key}=$`, 'm'))
       expect(ui).not.toContain('AUTH_TRUSTED_PROXIES=') // that one is the API's
       const compose = read(dir, 'docker/docker-compose.yml')
       const uiService = compose.slice(compose.indexOf('\n  ui:\n'))
-      for (const key of ['AUTH_PROXY_SECRET', 'AUTH_BRIDGE_TRUSTED_PROXIES', 'AUTH_HEADER_PRESET', 'AUTH_HEADER_GROUPS']) expect(uiService).toContain(`      ${key}: \${${key}:-}`)
+      for (const key of ['AUTH_PROXY_SECRET', 'AUTH_BRIDGE_TRUSTED_PROXIES', 'AUTH_BRIDGE_HOP_SECRET', 'AUTH_BRIDGE_HOP_HEADER', 'AUTH_HEADER_PRESET', 'AUTH_HEADER_GROUPS']) expect(uiService).toContain(`      ${key}: \${${key}:-}`)
       const env = read(dir, 'docker/env.example')
       expect(env).toMatch(/^AUTH_BRIDGE_TRUSTED_PROXIES=$/m)
+      expect(env).toMatch(/^AUTH_BRIDGE_HOP_SECRET=$/m)
       expect(env).toContain('Leave AUTH_TRUSTED_PROXIES empty here')
     })
 
@@ -154,6 +157,8 @@ describe('auth module', () => {
       const usage = read(dir, '.memory/docs/guides/usage.md')
       expect(usage).toContain('Its `/api` proxy carries the\n**auth bridge** (`ui/server/kit/auth-bridge.ts`)')
       expect(usage).toContain('AUTH_BRIDGE_TRUSTED_PROXIES   UI ')
+      expect(usage).toContain('AUTH_BRIDGE_HOP_SECRET        UI + proxy')
+      expect(usage).toContain('header_up X-Intzone-Proxy-Secret')
       expect(usage).not.toMatch(/@kit:/)
       const plain = scaffold(['--kind', 'fullstack'])
       expect(read(plain.dir, 'ui/server/routes/api/[...path].ts')).not.toContain('auth-bridge')

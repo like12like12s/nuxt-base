@@ -6,19 +6,26 @@
 // is what the proxy talks to, and many forward-auth proxies add identity headers and no secret. So the UI server's
 // /api proxy carries the bridge. For every request it forwards to the API:
 //   1. whatever the client sent under an identity header name or as the secret is REMOVED — always, first
-//   2. only when the request's TCP peer is the configured forward-auth proxy (AUTH_BRIDGE_TRUSTED_PROXIES) are the
-//      identity headers the proxy set passed on, and the secret (AUTH_PROXY_SECRET) added
-// So the secret reaches the API exactly when the request provably came through the proxy — the same rule the API
-// applies itself (src/kit/auth/proxy.ts): a trusted peer, never a header a client can type. Both settings are needed;
-// with either missing nothing is ever passed on (fail closed) and the API sees an anonymous request, or the caller's
-// own `Authorization: Bearer` service token, which is never touched.
+//   2. only when the request's TCP peer is the configured forward-auth proxy (AUTH_BRIDGE_TRUSTED_PROXIES) AND it
+//      carries the proxy's own hop secret (AUTH_BRIDGE_HOP_SECRET in the header AUTH_BRIDGE_HOP_HEADER, default
+//      `x-intzone-proxy-secret`) are the identity headers the proxy set passed on, and the secret (AUTH_PROXY_SECRET)
+//      added. The hop secret is removed from every request, so it never reaches the API.
+// The peer address alone is not enough: it names a whole host, and every other process on the proxy's host (or a
+// container sharing its network) can call this server directly with forged identity headers. The hop secret is what
+// only the proxy holds — the proxy strips any client copy and adds its own (IntZone: `int upstream-header`).
+// So the secret reaches the API exactly when the request provably came through the proxy. All three settings are
+// needed; with any missing nothing is ever passed on (fail closed) and the API sees an anonymous request, or the
+// caller's own `Authorization: Bearer` service token, which is never touched.
 // One identity per request: when the trusted proxy's request carries an identity header twice (pass `rawHeaders` to
 // see that), or a user name / uid / email with a comma in it (what a repeated header is joined into), nothing is
 // passed on and no secret is added — the API answers 401 instead of reading `alice, bob` as one subject.
-// Self-contained (node:net only): it is copied into the UI server as is.
+// Self-contained (node:crypto + node:net only): it is copied into the UI server as is.
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { BlockList, isIP } from 'node:net'
 
 export const PROXY_SECRET_HEADER = 'x-auth-proxy-secret'
+/** Where the forward-auth proxy puts its hop secret unless AUTH_BRIDGE_HOP_HEADER names another header. */
+export const DEFAULT_HOP_HEADER = 'x-intzone-proxy-secret'
 
 export const HEADER_PRESETS: Record<string, Record<string, string>> = {
   authentik: { username: 'x-authentik-username', uid: 'x-authentik-uid', email: 'x-authentik-email', name: 'x-authentik-name', groups: 'x-authentik-groups' },
@@ -41,6 +48,10 @@ export interface AuthBridgeOptions {
   trustedProxies?: readonly string[]
   /** The secret the API expects (AUTH_PROXY_SECRET, >= 16 characters). Empty = never pass on. */
   secret?: string
+  /** The secret only the forward-auth proxy sends on its hop to this server (>= 16 characters). Empty = never pass on. */
+  hopSecret?: string
+  /** The header the proxy sends `hopSecret` in. Default DEFAULT_HOP_HEADER. */
+  hopHeader?: string
   /** Header preset of the proxy: `authentik` (default) or `remote` — the same value the API is configured with. */
   preset?: string
   /** Single header names that differ from the preset (AUTH_HEADER_USERNAME, …). */
@@ -59,11 +70,14 @@ export interface AuthBridge {
    */
   (headers: RequestHeaders, peer: string | undefined, rawHeaders?: readonly string[]): boolean
   /** How it is set up — for the boot log, never a secret. */
-  describe(): { active: boolean; trustedProxies: number; secret: boolean; headers: string[] }
+  describe(): { active: boolean; trustedProxies: number; secret: boolean; hopSecret: boolean; hopHeader: string; headers: string[] }
 }
 
 const csv = (value: string | undefined): string[] => (value ?? '').split(',').map((part) => part.trim()).filter(Boolean)
 const HEADER_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/
+const digest = (value: string) => createHash('sha256').update(value).digest()
+// Compared through a digest: no timing tells how much of a guess was right, or its length.
+const safeEqual = (a: string, b: string): boolean => timingSafeEqual(digest(a), digest(b))
 
 function matcher(entries: readonly string[]): (address: string | undefined) => boolean {
   const list = new BlockList()
@@ -103,11 +117,19 @@ export function createAuthBridge(options: AuthBridgeOptions = {}): AuthBridge {
   // names of every preset — a client must not be able to reach the API with ANY of them.
   const known = new Set([...Object.values(HEADER_PRESETS).flatMap((set) => Object.values(set)), ...passOn])
 
+  const hopHeader = options.hopHeader?.trim().toLowerCase() || DEFAULT_HOP_HEADER
+  if (!HEADER_NAME.test(hopHeader) || NEVER_IDENTITY.has(hopHeader) || hopHeader === PROXY_SECRET_HEADER || known.has(hopHeader)) throw new AuthBridgeConfigError(`AUTH_BRIDGE_HOP_HEADER: "${options.hopHeader}" cannot carry the hop secret`)
+  // Both names are removed from every request: a hop secret never travels on to the API.
+  const hopHeaders = new Set([hopHeader, DEFAULT_HOP_HEADER])
+
   const entries = [...(options.trustedProxies ?? [])].map((entry) => entry.trim()).filter(Boolean)
   const secret = options.secret?.trim() ?? ''
   if (secret && secret.length < 16) throw new AuthBridgeConfigError('AUTH_PROXY_SECRET must be at least 16 characters')
+  const hopSecret = options.hopSecret?.trim() ?? ''
+  if (hopSecret && hopSecret.length < 16) throw new AuthBridgeConfigError('AUTH_BRIDGE_HOP_SECRET must be at least 16 characters')
+  if (hopSecret && hopSecret === secret) throw new AuthBridgeConfigError('AUTH_BRIDGE_HOP_SECRET must differ from AUTH_PROXY_SECRET (the proxy must not hold the secret the API trusts)')
   const fromProxy = entries.length ? matcher(entries) : () => false
-  const active = entries.length > 0 && secret.length > 0
+  const active = entries.length > 0 && secret.length > 0 && hopSecret.length > 0
 
   // The parts that say WHO it is: one value each, and never a comma (a repeated header is joined with one).
   const subjectParts = new Set([names.username, names.uid, names.email].filter((name): name is string => !!name))
@@ -126,8 +148,14 @@ export function createAuthBridge(options: AuthBridgeOptions = {}): AuthBridge {
     return null
   }
 
+  // Exactly one value, equal to the hop secret. A repeated header arrives joined (or as a list) and never matches.
+  const carriesHopSecret = (headers: RequestHeaders): boolean => {
+    const values = Object.entries(headers).filter(([header]) => header.toLowerCase() === hopHeader).map(([, value]) => value)
+    return values.length === 1 && typeof values[0] === 'string' && safeEqual(values[0], hopSecret)
+  }
+
   const bridge = ((headers: RequestHeaders, peer: string | undefined, rawHeaders?: readonly string[]): boolean => {
-    let trusted = active && fromProxy(peer)
+    let trusted = active && fromProxy(peer) && carriesHopSecret(headers)
     if (trusted) {
       const header = ambiguous(headers, rawHeaders)
       if (header) {
@@ -137,18 +165,19 @@ export function createAuthBridge(options: AuthBridgeOptions = {}): AuthBridge {
     }
     for (const header of Object.keys(headers)) {
       const name = header.toLowerCase()
-      if (name === PROXY_SECRET_HEADER) delete headers[header]
+      if (name === PROXY_SECRET_HEADER || hopHeaders.has(name)) delete headers[header]
       else if (known.has(name) && !(trusted && passOn.has(name))) delete headers[header]
     }
     if (trusted) headers[PROXY_SECRET_HEADER] = secret
     return trusted
   }) as AuthBridge
-  bridge.describe = () => ({ active, trustedProxies: entries.length, secret: secret.length > 0, headers: [...passOn] })
+  bridge.describe = () => ({ active, trustedProxies: entries.length, secret: secret.length > 0, hopSecret: hopSecret.length > 0, hopHeader, headers: [...passOn] })
   return bridge
 }
 
 /**
- * The bridge from the UI server's environment: AUTH_BRIDGE_TRUSTED_PROXIES, AUTH_PROXY_SECRET, AUTH_HEADER_PRESET and
+ * The bridge from the UI server's environment: AUTH_BRIDGE_TRUSTED_PROXIES, AUTH_PROXY_SECRET, AUTH_BRIDGE_HOP_SECRET,
+ * AUTH_BRIDGE_HOP_HEADER, AUTH_HEADER_PRESET and
  * AUTH_HEADER_USERNAME / _UID / _EMAIL / _NAME / _GROUPS. A setting that cannot be used does not stop the UI from
  * serving pages: the bridge then passes nothing on (every identity header and the secret are still removed), and says
  * so once through `report`.
@@ -158,17 +187,24 @@ export function authBridgeFromEnv(env: Record<string, string | undefined> = proc
     onAmbiguous: (header) => report(`auth bridge: the request from the forward-auth proxy carries ${header} more than once (or with a comma in it) — its identity is not passed on to the API`),
     trustedProxies: csv(env.AUTH_BRIDGE_TRUSTED_PROXIES),
     secret: env.AUTH_PROXY_SECRET,
+    hopSecret: env.AUTH_BRIDGE_HOP_SECRET,
+    hopHeader: env.AUTH_BRIDGE_HOP_HEADER,
     preset: env.AUTH_HEADER_PRESET,
     names: { username: env.AUTH_HEADER_USERNAME, uid: env.AUTH_HEADER_UID, email: env.AUTH_HEADER_EMAIL, name: env.AUTH_HEADER_NAME, groups: env.AUTH_HEADER_GROUPS },
   }
   try {
     const bridge = createAuthBridge(options)
-    const { active, trustedProxies, secret } = bridge.describe()
-    if (!active && (trustedProxies > 0 || secret)) report(`auth bridge: off — it needs BOTH AUTH_BRIDGE_TRUSTED_PROXIES and AUTH_PROXY_SECRET (set: ${trustedProxies > 0 ? 'AUTH_BRIDGE_TRUSTED_PROXIES' : 'AUTH_PROXY_SECRET'}); identities from the proxy are not passed on to the API`)
+    const { active, trustedProxies, secret, hopSecret } = bridge.describe()
+    const set = [trustedProxies > 0 && 'AUTH_BRIDGE_TRUSTED_PROXIES', secret && 'AUTH_PROXY_SECRET', hopSecret && 'AUTH_BRIDGE_HOP_SECRET'].filter(Boolean)
+    if (!active && set.length) report(`auth bridge: off — it needs ALL of AUTH_BRIDGE_TRUSTED_PROXIES, AUTH_PROXY_SECRET and AUTH_BRIDGE_HOP_SECRET (set: ${set.join(', ')}); identities from the proxy are not passed on to the API`)
     return bridge
   } catch (error) {
     report(`auth bridge: off — ${error instanceof Error ? error.message : String(error)}; identities from the proxy are not passed on to the API`)
-    // Fail closed: strip everything, vouch for nothing.
-    return createAuthBridge({})
+    // Fail closed: strip everything, vouch for nothing — the configured hop header too, when that name is usable.
+    try {
+      return createAuthBridge({ hopHeader: options.hopHeader })
+    } catch {
+      return createAuthBridge({})
+    }
   }
 }

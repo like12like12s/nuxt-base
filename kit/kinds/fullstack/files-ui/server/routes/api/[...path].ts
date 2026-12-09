@@ -3,7 +3,8 @@
 // @kit:if auth
 // On the way it carries the auth bridge (server/kit/auth-bridge.ts): identity headers and the proxy secret a client
 // sent are always removed; the identity the forward-auth proxy vouches for is passed on, with the secret the API
-// expects, only when the request's TCP peer is that proxy (AUTH_BRIDGE_TRUSTED_PROXIES + AUTH_PROXY_SECRET).
+// expects, only when the request's TCP peer is that proxy AND it carries the proxy's own hop secret
+// (AUTH_BRIDGE_TRUSTED_PROXIES + AUTH_BRIDGE_HOP_SECRET + AUTH_PROXY_SECRET).
 import { authBridgeFromEnv } from '../../kit/auth-bridge'
 // @kit:end
 import { apiTarget } from '../../utils/api-target'

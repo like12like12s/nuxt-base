@@ -412,9 +412,10 @@ auth      identity from three sources, in this order: the fixed dev user (AUTH_D
           in AUTH_TRUSTED_PROXIES — neither configured = the headers are never believed.
           fullstack: the proxy talks to the UI, so the UI's /api proxy carries the auth bridge (locked
           server/kit/auth-bridge.ts): identity and secret headers a client sent are ALWAYS removed, and only when the
-          request's TCP peer is the configured forward-auth proxy (AUTH_BRIDGE_TRUSTED_PROXIES) are the proxy's
-          identity headers passed on and the secret added — the same rule one hop earlier; with either setting
-          missing nothing is passed on. One identity per request, on both hops: an identity header that is repeated
+          request's TCP peer is the configured forward-auth proxy (AUTH_BRIDGE_TRUSTED_PROXIES) AND it carries the
+          proxy's own hop secret (AUTH_BRIDGE_HOP_SECRET in x-intzone-proxy-secret or AUTH_BRIDGE_HOP_HEADER — an
+          address names a whole host) are the proxy's identity headers passed on and the secret added; the hop secret
+          never reaches the API; with any setting missing nothing is passed on. One identity per request, on both hops: an identity header that is repeated
           or a user name / uid / email with a comma is refused (401), never joined into one subject. A service
           token's role that the app no longer declares is ignored.
           Trusted users are upserted into `users` (written and audited on change only); roles are the app's own

@@ -277,29 +277,38 @@ async function fullModules(t) {
         await probe()
       })
     })
+    // The proxy's own hop secret (t2951): the trusted address alone is a whole host. `hop` = what the real proxy adds.
+    const HOP = 'hop-secret-for-the-kit-gate-0123456789'
+    const hop = { 'x-intzone-proxy-secret': HOP }
+    const bridgeEnv = { AUTH_PROXY_SECRET: SECRET, AUTH_BRIDGE_HOP_SECRET: HOP }
     const authentik = { 'x-authentik-username': 'alice', 'x-authentik-uid': 'uid-alice', 'x-authentik-groups': 'app-admins' }
     const remote = { 'remote-user': 'rita', 'remote-groups': 'app-admins', 'remote-email': 'rita@example.com' }
 
     t.begin('auth bridge: through the trusted proxy the identity reaches the API (and a client-sent secret is replaced)')
-    await stack({}, { AUTH_PROXY_SECRET: SECRET, AUTH_BRIDGE_TRUSTED_PROXIES: '127.0.0.1' }, async () => {
-      const me = await viaUi('/api/v1/me', authentik)
+    await stack({}, { ...bridgeEnv, AUTH_BRIDGE_TRUSTED_PROXIES: '127.0.0.1' }, async () => {
+      const me = await viaUi('/api/v1/me', { ...authentik, ...hop })
       if (me.status !== 200 || me.body.data.subject !== 'uid-alice' || me.body.data.roles.join() !== 'admin') t.fail(`/me through the bridge: ${me.status} ${JSON.stringify(me.body)}`)
-      const replaced = await viaUi('/api/v1/me', { ...authentik, 'x-auth-proxy-secret': 'guess' })
+      const replaced = await viaUi('/api/v1/me', { ...authentik, ...hop, 'x-auth-proxy-secret': 'guess' })
       if (replaced.status !== 200) t.fail(`a client-sent secret was forwarded instead of replaced: ${replaced.status}`)
-      if ((await viaUi('/api/v1/me', {})).status !== 401) t.fail('no identity through the proxy must stay anonymous')
+      if ((await viaUi('/api/v1/me', hop)).status !== 401) t.fail('no identity through the proxy must stay anonymous')
       // the names of the other preset are not an identity here, even from the trusted peer
-      if ((await viaUi('/api/v1/me', remote)).status !== 401) t.fail('Remote-* headers were believed although the preset is authentik')
+      if ((await viaUi('/api/v1/me', { ...remote, ...hop })).status !== 401) t.fail('Remote-* headers were believed although the preset is authentik')
+      // another process on the proxy's host: the trusted address, but no (or a wrong) hop secret
+      for (const forged of [authentik, { ...authentik, 'x-intzone-proxy-secret': 'guess' }, { ...authentik, 'x-auth-proxy-secret': SECRET }]) {
+        if ((await viaUi('/api/v1/me', forged)).status !== 401) t.fail(`identity from the trusted address without the hop secret was believed: ${JSON.stringify(Object.keys(forged))}`)
+      }
     })
 
     t.begin('auth bridge: spoofing — from any other peer, identity headers and even the REAL secret are stripped (401); a bearer token still works')
     for (const uiEnv of [
-      { AUTH_PROXY_SECRET: SECRET, AUTH_BRIDGE_TRUSTED_PROXIES: '192.0.2.10' }, // the proxy is somewhere else
-      { AUTH_PROXY_SECRET: SECRET }, // only one of the two settings
+      { ...bridgeEnv, AUTH_BRIDGE_TRUSTED_PROXIES: '192.0.2.10' }, // the proxy is somewhere else
+      { AUTH_PROXY_SECRET: SECRET, AUTH_BRIDGE_TRUSTED_PROXIES: '127.0.0.1' }, // no hop secret
+      { AUTH_PROXY_SECRET: SECRET }, // only one of the three settings
       { AUTH_BRIDGE_TRUSTED_PROXIES: '127.0.0.1' },
       {}, // nothing configured
     ]) {
       await stack({}, uiEnv, async () => {
-        for (const headers of [authentik, { ...authentik, 'x-auth-proxy-secret': SECRET }, { ...remote, 'x-auth-proxy-secret': SECRET }, { 'X-Authentik-Username': 'mallory', 'X-Auth-Proxy-Secret': SECRET, 'x-forwarded-for': '127.0.0.1' }]) {
+        for (const headers of [authentik, { ...authentik, ...hop }, { ...authentik, 'x-auth-proxy-secret': SECRET }, { ...remote, ...hop, 'x-auth-proxy-secret': SECRET }, { 'X-Authentik-Username': 'mallory', 'X-Auth-Proxy-Secret': SECRET, 'X-Intzone-Proxy-Secret': HOP, 'x-forwarded-for': '127.0.0.1' }]) {
           const res = await viaUi('/api/v1/me', headers)
           if (res.status !== 401) t.fail(`spoofed identity accepted with UI env ${JSON.stringify(Object.keys(uiEnv))}: ${res.status} ${JSON.stringify(res.body)} for ${JSON.stringify(Object.keys(headers))}`)
         }
@@ -309,10 +318,10 @@ async function fullModules(t) {
     }
 
     t.begin('auth bridge: header preset `remote` on both sides — Remote-User is the identity, X-Authentik-* is not')
-    await stack({ AUTH_HEADER_PRESET: 'remote' }, { AUTH_PROXY_SECRET: SECRET, AUTH_BRIDGE_TRUSTED_PROXIES: '127.0.0.0/8', AUTH_HEADER_PRESET: 'remote' }, async () => {
-      const me = await viaUi('/api/v1/me', remote)
+    await stack({ AUTH_HEADER_PRESET: 'remote' }, { ...bridgeEnv, AUTH_BRIDGE_TRUSTED_PROXIES: '127.0.0.0/8', AUTH_HEADER_PRESET: 'remote' }, async () => {
+      const me = await viaUi('/api/v1/me', { ...remote, ...hop })
       if (me.status !== 200 || me.body.data.subject !== 'rita' || me.body.data.email !== 'rita@example.com' || me.body.data.roles.join() !== 'admin') t.fail(`/me with the remote preset: ${me.status} ${JSON.stringify(me.body)}`)
-      if ((await viaUi('/api/v1/me', authentik)).status !== 401) t.fail('X-Authentik-* headers were believed although the preset is remote')
+      if ((await viaUi('/api/v1/me', { ...authentik, ...hop })).status !== 401) t.fail('X-Authentik-* headers were believed although the preset is remote')
     })
     // …and straight at the API, around the UI: the same headers without the secret are nobody
     await t.withServer(node, ['dist/index.js'], { cwd, extraEnv: { ...prod, AUTH_PROXY_SECRET: SECRET, AUTH_HEADER_PRESET: 'remote' } }, async () => {
