@@ -1,6 +1,6 @@
 // layer.mjs: how a consumer extends the installed layer instead of a 'github:' ref (t3800).
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -67,5 +67,15 @@ describe('nuxtBase', () => {
 describe('package entry', () => {
   it('types resolve to layer.d.mts, not nuxt.config.ts (an app type reference to the package must not load the config)', () => {
     expect(rootPkg.types).toBe('./layer.d.mts')
+  })
+  it('every package the layer\'s own modules import is a peer dependency (an npm workspace may nest it where the layer cannot resolve it)', () => {
+    // furnifit (t3805): nuxt sat in web/node_modules, the layer at the root -> `nuxt prepare` failed on 'nuxt/kit'
+    const imported = new Set<string>()
+    for (const f of readdirSync(new URL('../../modules', import.meta.url))) {
+      const src = readFileSync(new URL(`../../modules/${f}`, import.meta.url), 'utf8')
+      for (const m of src.matchAll(/from '((?:@[^/']+\/)?[^/'.][^/']*)/g)) if (!m[1].startsWith('node:')) imported.add(m[1])
+    }
+    expect(imported.size).toBeGreaterThan(0)
+    for (const name of imported) expect(rootPkg.peerDependencies, name).toHaveProperty([name])
   })
 })
