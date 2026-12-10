@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t3800 — consumers install the layer (tarball devDependency) instead of `extends: ['github:…']`
+- Released in **v0.5.15**: gate 719 pass, test:smoke 6/6, test:layer-app PASS; a freshly generated nuxt-app against a local tarball of HEAD: its gate (typecheck/lint/test) + build pass, a package.json bumped without npm install stops the config load.
+- Why: c12 3.3.4 `resolveConfig` removes `node_modules/.c12/<layer>` and re-downloads a `github:` layer on every config load, so a second nuxt process on the same node_modules (worktree with symlinked node_modules, parallel gate steps) deletes the layer under a running build — affiliate-video deploy-web UNRESOLVED_IMPORT 2026-12-10 (t3770, fixed there by hand in 7cdb9cb).
+- What: `layer.mjs` `nuxtBase(import.meta.url)` -> the installed dir; throws when the declaring package.json pins another tag than the installed one, or it is declared but not installed. `layer.d.mts` + package.json `types` (Nuxt adds a `types` reference to the package when the layer's module lives in node_modules; it must not resolve to nuxt.config.ts). Kit: a release ref >= 0.5.15 generates the tarball devDependency + `nuxtBase()` extends (older tag / path: the ref as before); `check` reads the tag from the UI package.json first (`layer.installed: true`), `update` bumps it there and warns to npm install. UPGRADING 0.5.14 -> 0.5.15 has the by-hand switch.
+- Sweep: consumers still on `github:` are listed on t3800 (from affiliate-video's t3770 sweep); migrated with this task: see the t3800 report.
+
 ### t3798 — field borders zinc-700 -> zinc-500 (a >= 3:1 field boundary)
 - Released in **v0.5.14**: gate 707 pass, test:smoke 6/6, test:layer-app PASS.
 - Why: lens BORDER-004 (standard 1.17.0, t3598) flagged 26/26 lens UI fields at 1.3-1.8:1. The layer's `Input`/`Select` drew `border-zinc-700` = 1.9/1.7/1.4:1 on zinc-950/900/800, under the 3:1 field boundary of WCAG 1.4.11 (ui-rules-always borders-dividers.md says `border-zinc-500`).
