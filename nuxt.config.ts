@@ -1,4 +1,4 @@
-// nuxt-base — Nuxt 4 base layer. Consumers: `extends: ['github:like12like12s/nuxt-base#v0.1.0']`.
+// nuxt-base — Nuxt 4 base layer. Consumers install it (release tarball) and `extends: [nuxtBase(import.meta.url)]` (layer.mjs).
 // Relative paths in a layer config resolve against the CONSUMER project, so everything here is absolute (currentDir).
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'

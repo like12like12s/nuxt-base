@@ -7,6 +7,7 @@ import { DEFAULT_LANG, LANGS } from './i18n.mjs'
 import { lockHash, toJson, walk } from './fsutil.mjs'
 import { mergePackage, stringifyPackage } from './pkg.mjs'
 import { render, undot } from './render.mjs'
+import { LAYER_PACKAGE, installedTarball } from './kit.mjs'
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const DBS = ['sqlite', 'mysql']
@@ -264,6 +265,13 @@ export function compose(kit, input) {
         else if (matches(line.when, when)) next.push(line.text)
       }
     }
+  }
+
+  // A release ref from INSTALLED_SINCE on: the UI installs the layer tarball and nuxt.config.ts extends the installed dir.
+  const tarball = installedTarball(sel.layerRef)
+  if (tarball && partDir('ui') !== undefined) {
+    mergePackage(acc(partDir('ui')).pkg, { devDependencies: { [LAYER_PACKAGE]: tarball } })
+    flags.add('layer:installed')
   }
 
   const services = parts.map((p) => {

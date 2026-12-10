@@ -6,12 +6,15 @@ description: How to consume, develop, test and release the nuxt-base layer
 
 ## Consume (any Nuxt 4 app)
 ```ts
-extends: [['github:like12like12s/nuxt-base#v0.1.3']
+// npm i -D https://github.com/like12like12s/nuxt-base/archive/refs/tags/v0.5.15.tar.gz   (a release tag >= v0.5.15)
+import { nuxtBase } from '@like12like12s/nuxt-base/layer.mjs'
+export default defineNuxtConfig({ extends: [nuxtBase(import.meta.url)] })
 ```
+- Never `extends: ['github:…']` (t3800): c12 removes + re-downloads it on every config load → a 2nd nuxt process on the same node_modules breaks a running build. `nuxtBase()` throws on a stale/missing install.
 - Remove from the app: `@nuxtjs/tailwindcss`, own `tailwindcss()` vite plugin, copied `Btn.vue`/`Modal.vue`/…, scrollbar css, `ssr:false` (layer sets it).
 - Keep in the app: `devServer`, `runtimeConfig`, modules, app-specific head overrides, extra css (loaded after the layer's).
 - Repo is public (2026-11-15) — no token needed at build time.
-- Cache: `node_modules/.c12/` — remove to refetch.
+- Bump = tag in package.json + `npm install`.
 
 ## Develop
 ```bash

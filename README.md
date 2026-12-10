@@ -8,22 +8,28 @@ loading/empty/error patterns, head/OG defaults, and an auth hook point. Versione
 
 ```bash
 npm i -D nuxt@^4.6 && npm i @tailwindcss/vite@^4.3 tailwindcss@^4.3 lucide-vue-next@^1   # the layer's peer deps
+npm i -D https://github.com/like12like12s/nuxt-base/archive/refs/tags/v0.5.15.tar.gz       # the layer itself (>= v0.5.15)
 ```
 ```ts
 // nuxt.config.ts of the app
+import { nuxtBase } from '@like12like12s/nuxt-base/layer.mjs'
+
 export default defineNuxtConfig({
-  extends: ['github:like12like12s/nuxt-base#v0.1.3'],
+  extends: [nuxtBase(import.meta.url)],
   // app-specific only: devServer port, runtimeConfig, modules, extra css…
 })
 ```
-Measured: a consumer build with the peers installed takes ~6 s. `[ 'github:…', { install: true } ]` also works but runs
-`npm install` inside the cached layer (its dev deps too, ~600 packages, minutes) — avoid.
+`nuxtBase()` returns the installed dir and stops the config load when package.json pins another tag than the one
+installed (bumped without `npm install`) or the layer is not installed. Do **not** use `extends: ['github:…#vX.Y.Z']`
+any more: c12 deletes `node_modules/.c12/<layer>` and downloads it again on **every** config load, so a second nuxt
+process on the same node_modules (a worktree with symlinked node_modules, parallel gate steps) removes the layer under a
+running build — UNRESOLVED_IMPORT (t3770, t3800). The layer's prepare script does not run on install (tarball dep).
 
 - The layer already sets `ssr: false`, the Tailwind Vite plugin, `base.css`, head defaults (lang th, dark class, viewport,
   theme-color, favicon). Do **not** add `@nuxtjs/tailwindcss` or a second `tailwindcss()` plugin.
 - The repo is public — builds need no token. Keep internal hosts/credentials out of it.
-- Bump = change the tag. Nuxt caches git layers in `node_modules/.c12/` — delete it to force a refetch of the same tag.
-- Local development of the layer itself: `extends: ['../nuxt-base']` (relative path), then switch back to the tag.
+- Bump = change the tag in package.json + `npm install`.
+- Local development of the layer itself: `extends: ['../nuxt-base']` (relative path), then switch back to `nuxtBase()`.
 
 ## What you get
 

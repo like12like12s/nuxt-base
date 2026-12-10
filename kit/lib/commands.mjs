@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { compose, composeFromManifest } from './compose.mjs'
 import { EXIT, existsError, incompatible, usageError } from './errors.mjs'
 import { bareHash, inside, isEmptyOrMissing, pathExists, readJson, sha256, symlinkUnder, toJson, writeFileUnder } from './fsutil.mjs'
-import { GENERATOR_TYPES, LAYER_REPO, isBehind } from './kit.mjs'
+import { GENERATOR_TYPES, LAYER_PACKAGE, LAYER_REPO, isBehind, refOfSpec } from './kit.mjs'
 import { reservedName } from './names.mjs'
 import { kitSource } from './source.mjs'
 import { compareVersions, upgradeNotes } from './upgrading.mjs'
@@ -34,6 +34,13 @@ function layerRefInConfig(file) {
   const refs = [...new Set(readFileSync(file, 'utf8').match(LAYER_TAG) ?? [])]
   if (!refs.length) return null
   return refs.sort((a, b) => (isBehind(a, b) ? -1 : isBehind(b, a) ? 1 : 0))[0]
+}
+
+// The layer release the UI's package.json installs (`github:…#v1.2.3`), or null — the installed form (t3800).
+function layerRefInPackage(file) {
+  if (!existsSync(file)) return null
+  const pkg = JSON.parse(readFileSync(file, 'utf8'))
+  return refOfSpec(pkg.devDependencies?.[LAYER_PACKAGE] ?? pkg.dependencies?.[LAYER_PACKAGE])
 }
 
 export function cmdNew(kit, opts) {
@@ -95,9 +102,11 @@ function diff(kit, dir) {
   if (ui) {
     // The ref the build really uses is the one in nuxt.config.ts — .scaffold.json only remembers what was generated.
     // A hand-edited older tag must read as drift, so the config wins whenever it names a tag of the layer.
-    const inConfig = layerRefInConfig(join(dir, ui.dir, 'nuxt.config.ts'))
+    // An installed layer (package.json pins the tarball) is what the build uses, ahead of any tag text in the config.
+    const inPackage = layerRefInPackage(join(dir, ui.dir, 'package.json'))
+    const inConfig = inPackage ?? layerRefInConfig(join(dir, ui.dir, 'nuxt.config.ts'))
     const current = inConfig ?? manifest.layerRef ?? null
-    layer = { current, latest: kit.layerRef, behind: isBehind(current, kit.layerRef) }
+    layer = { current, latest: kit.layerRef, behind: isBehind(current, kit.layerRef), ...(inPackage ? { installed: true } : {}) }
     fromConfig = inConfig !== null
   }
   // Differences that come from the KIT side (it ships another version of a file, a new one, one less) are project
@@ -178,7 +187,16 @@ export function cmdUpdate(kit, opts) {
     const ui = plan.parts.find((p) => p.type === 'ui')
     const config = join(dir, ui.dir, 'nuxt.config.ts')
     const text = existsSync(config) ? readFileSync(config, 'utf8') : null
-    if (layer.current && text?.includes(layer.current)) {
+    const pkgFile = join(dir, ui.dir, 'package.json')
+    const tag = (ref) => `/v${ref.slice(LAYER_REPO.length + 2)}.tar.gz`
+    const pkgText = layer.installed ? readFileSync(pkgFile, 'utf8') : null
+    if (pkgText?.includes(tag(layer.current))) {
+      writeFileSync(pkgFile, pkgText.split(tag(layer.current)).join(tag(layer.latest)))
+      layerChange = { from: layer.current, to: layer.latest, file: posix.join(ui.dir, 'package.json') }
+      warnings.push(`layer tag bumped in ${posix.join(ui.dir, 'package.json')} — run npm install in ${ui.dir || '.'} before the next build (nuxtBase() refuses a stale install)`)
+    } else if (layer.installed) {
+      warnings.push(`layer tag ${layer.current} not found in ${posix.join(ui.dir, 'package.json')} — bump the ${LAYER_PACKAGE} devDependency to ${layer.latest} by hand`)
+    } else if (layer.current && text?.includes(layer.current)) {
       writeFileSync(config, text.split(layer.current).join(layer.latest))
       layerChange = { from: layer.current, to: layer.latest, file: posix.join(ui.dir, 'nuxt.config.ts') }
     } else {

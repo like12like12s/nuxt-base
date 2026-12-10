@@ -19,6 +19,10 @@ npm run build && npm run serve
 
 - Extends the nuxt-base layer `{{kit.layerRef}}`: tokens, components, `useSiteHead` / `useToast` / `useAuth` come from
   it. Never copy a layer component into the app — change it in the layer and bump the tag (`scaffold update`).
+  From 0.5.15 the layer is the devDependency `@like12like12s/nuxt-base` (the release tarball) and `nuxt.config.ts`
+  extends the installed dir via `nuxtBase(import.meta.url)`; after a tag bump run `npm install` (a stale install
+  stops the config load). Never go back to a `github:` extends: c12 deletes and re-downloads it on every config load,
+  so a second nuxt process on the same node_modules (a worktree, parallel gate steps) breaks a running build.
 - One language: `{{kit.lang}}` (chosen with `scaffold new --lang`). The generated pages are written in it and
   `nuxtBase.lang` in `app/app.config.ts` makes the layer's own words (loading, empty, error, retry, confirm /
   cancel, the error page) match — write new pages in the same language; override a single layer label with

@@ -69,7 +69,10 @@ describe('new — composition', () => {
 
   it('nuxt-app extends the layer at the tag of this kit by default, or the layerRef from --context', () => {
     const a = scaffold(['--kind', 'nuxt-app'])
-    expect(read(a.dir, 'nuxt.config.ts')).toContain(`extends: ['github:like12like12s/nuxt-base#v${rootPkg.version}']`)
+    // From 0.5.15 the layer is an installed devDependency (t3800): c12 re-downloads a 'github:' layer on every config load.
+    expect(read(a.dir, 'nuxt.config.ts')).toContain(`import { nuxtBase } from '@like12like12s/nuxt-base/layer.mjs'`)
+    expect(read(a.dir, 'nuxt.config.ts')).toContain('extends: [nuxtBase(import.meta.url)]')
+    expect(JSON.parse(read(a.dir, 'package.json')).devDependencies['@like12like12s/nuxt-base']).toBe(`https://github.com/like12like12s/nuxt-base/archive/refs/tags/v${rootPkg.version}.tar.gz`)
     expect(JSON.parse(read(a.dir, '.scaffold.json')).layerRef).toBe(`github:like12like12s/nuxt-base#v${rootPkg.version}`)
     expect(existsSync(join(a.dir, 'DESIGN.md'))).toBe(true)
     expect(existsSync(join(a.dir, 'tests/e2e/app.spec.ts'))).toBe(true)
@@ -78,7 +81,10 @@ describe('new — composition', () => {
     const ctx = join(tmp('ctx'), 'ctx.json')
     writeFileSync(ctx, JSON.stringify({ title: `Bob's "App"`, layerRef: 'github:like12like12s/nuxt-base#v0.0.1' }))
     const b = scaffold(['--kind', 'nuxt-app', '--context', ctx])
+    // a tag from before layer.mjs, or a path: the ref itself is extended and nothing is installed
     expect(read(b.dir, 'nuxt.config.ts')).toContain(`extends: ['github:like12like12s/nuxt-base#v0.0.1']`)
+    expect(read(b.dir, 'nuxt.config.ts')).not.toContain('nuxtBase')
+    expect(JSON.parse(read(b.dir, 'package.json')).devDependencies).not.toHaveProperty('@like12like12s/nuxt-base')
     // a title with quotes still yields valid source
     expect(read(b.dir, 'app/app.config.ts')).toContain(`name: ${JSON.stringify(`Bob's "App"`)}`)
   })
@@ -87,7 +93,10 @@ describe('new — composition', () => {
     const { dir } = scaffold(['--kind', 'nuxt-app'])
     const pkg = JSON.parse(read(dir, 'package.json'))
     const layer: Record<string, string> = { ...rootPkg.peerDependencies, ...rootPkg.devDependencies }
-    for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) expect(range, name).toBe(layer[name])
+    // the layer package itself is the release tarball (t3800), not a range of the layer's own deps
+    const { '@like12like12s/nuxt-base': self, ...devDependencies } = pkg.devDependencies
+    expect(self).toBe(`https://github.com/like12like12s/nuxt-base/archive/refs/tags/v${rootPkg.version}.tar.gz`)
+    for (const [name, range] of Object.entries({ ...pkg.dependencies, ...devDependencies })) expect(range, name).toBe(layer[name])
   })
 
   it('api: env schema, health route, locked runtime under src/kit, PORT in .env.example', () => {

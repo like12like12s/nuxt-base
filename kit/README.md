@@ -154,11 +154,14 @@ projects with a release, and a kit change reaches projects only through a versio
 `notes[]` (oldest first) and prints them. A project at version P updated by kit K gets the section `<from> -> …`
 when `P <= from` and the kit is past `from` (`K > from`, or `K == from` with unreleased changes — the `-> next` step).
 
-`layer.current` is the tag the UI's `nuxt.config.ts` really extends (the oldest one when it names several);
-`.scaffold.json` is only consulted when the config names no tag of the layer. A tag edited by hand to an older one is
+`layer.current` is the tag the UI really builds against: the release tarball its `package.json` pins for
+`@like12like12s/nuxt-base` (then `layer.installed: true` — generated from 0.5.15 on, t3800), else the tag its
+`nuxt.config.ts` extends (the oldest one when it names several); `.scaffold.json` is only consulted when neither names
+a tag of the layer. A tag edited by hand to an older one is
 therefore drift even though the manifest still records the new one.
 
-`update` writes the current locked files, replaces the old layer ref with the new one in the UI's `nuxt.config.ts`, and
+`update` writes the current locked files, replaces the old layer tag with the new one in the UI's `package.json` (installed
+layer — then run `npm install`, a warning says so) or `nuxt.config.ts` (a `github:` extends), and
 rewrites `.scaffold.json`. It never touches an app-owned file and never deletes: a file the kit dropped is reported as
 `orphaned` and left in place; a layer ref it cannot find in `nuxt.config.ts` is a warning, and `check` keeps failing.
 It does not change `package.json` — dependency bumps stay a deliberate, reviewed change.
@@ -579,7 +582,7 @@ files become `outdated`, the layer tag `behind`), so it is a deliberate step:
    `kit/runtime/api/kit-version.ts` (`KIT_VERSION` — what `GET /version` of every app reports). A unit test
    (`runtime-api.spec.ts`, "kit version") fails while they differ. Run `npm install` so `package-lock.json` follows.
 4. Commit (`release vX.Y.Z`), tag `vX.Y.Z` on that commit, push the branch and the tag. The tag must exist on GitHub
-   before any project is generated with it: a generated UI extends `github:like12like12s/nuxt-base#vX.Y.Z`.
+   before any project is generated with it: a generated UI installs `.../archive/refs/tags/vX.Y.Z.tar.gz`.
 5. `npm run gate:kit` once more after the tag is pushed: the `layer: 'tag'` combos (container images) build against
    the newest tag, so this is the run that proves the released layer and the released kit together.
 6. Consumers (they read the kit from the new tag): `scaffold check` now reports drift in generated projects;

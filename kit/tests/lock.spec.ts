@@ -134,7 +134,7 @@ describe('check', () => {
     const r = cli(['check', dir, '--json'], { kit })
     expect(r.status).toBe(1)
     expect(r.json.drift).toEqual([])
-    expect(r.json.layer).toEqual({ current: 'github:like12like12s/nuxt-base#v1.0.0', latest: 'github:like12like12s/nuxt-base#v1.1.0', behind: true })
+    expect(r.json.layer).toEqual({ current: 'github:like12like12s/nuxt-base#v1.0.0', latest: 'github:like12like12s/nuxt-base#v1.1.0', behind: true, installed: true })
     expect(cli(['check', dir], { kit }).stdout).toContain('layer-behind')
 
     const ctx = join(tmp('ctx'), 'ctx.json')
@@ -234,7 +234,7 @@ describe('update', () => {
     expect(snapshot(dir)).toEqual(before)
   })
 
-  it('moves a project to a newer kit: locked files, layer tag in nuxt.config.ts and .scaffold.json — nothing else', () => {
+  it('moves a project to a newer kit: locked files, layer tag in package.json and .scaffold.json — nothing else (installed layer, t3800)', () => {
     const kit = cloneKit('1.0.0')
     const dir = project(['--kind', 'fullstack'], kit)
     appendFileSync(join(dir, 'ui/app/pages/index.vue'), '\n<!-- mine -->\n')
@@ -246,11 +246,38 @@ describe('update', () => {
     expect(r.status).toBe(0)
     expect(r.json.updated).toEqual(['api/src/kit/api/log.ts'])
     expect(r.json.kit).toEqual({ from: '1.0.0', to: '1.2.0', commit: null, unreleased: false })
-    expect(r.json.layer).toEqual({ from: 'github:like12like12s/nuxt-base#v1.0.0', to: 'github:like12like12s/nuxt-base#v1.2.0', file: 'ui/nuxt.config.ts' })
-    expect(read(dir, 'ui/nuxt.config.ts')).toContain(`extends: ['github:like12like12s/nuxt-base#v1.2.0']`)
+    expect(r.json.layer).toEqual({ from: 'github:like12like12s/nuxt-base#v1.0.0', to: 'github:like12like12s/nuxt-base#v1.2.0', file: 'ui/package.json' })
+    expect(JSON.parse(read(dir, 'ui/package.json')).devDependencies['@like12like12s/nuxt-base']).toBe('https://github.com/like12like12s/nuxt-base/archive/refs/tags/v1.2.0.tar.gz')
+    expect(r.json.warnings).toEqual([expect.stringContaining('run npm install in ui')])
     expect(read(dir, 'api/src/kit/api/log.ts')).toContain('// kit 1.2')
     const manifest = JSON.parse(read(dir, '.scaffold.json'))
     expect(manifest).toMatchObject({ kit: '1.2.0', layerRef: 'github:like12like12s/nuxt-base#v1.2.0' })
+    expect(cli(['check', dir, '--json'], { kit }).status).toBe(0)
+
+    const after = snapshot(dir)
+    const changed = Object.keys(after).filter((p) => after[p] !== before[p]).sort()
+    expect(changed).toEqual(['.scaffold.json', 'api/src/kit/api/log.ts', 'ui/package.json'])
+    expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort())
+  })
+
+
+  it('moves a project to a newer kit: locked files, layer tag in nuxt.config.ts and .scaffold.json — nothing else (github: extends, before 0.5.15)', () => {
+    const kit = cloneKit('0.5.10')
+    const dir = project(['--kind', 'fullstack'], kit)
+    appendFileSync(join(dir, 'ui/app/pages/index.vue'), '\n<!-- mine -->\n')
+    const before = snapshot(dir)
+    setKitVersion(kit, '0.5.14')
+    appendFileSync(join(kit, 'runtime/api/log.ts'), '\n// kit 0.5.14\n')
+
+    const r = cli(['update', dir, '--json'], { kit })
+    expect(r.status).toBe(0)
+    expect(r.json.updated).toEqual(['api/src/kit/api/log.ts'])
+    expect(r.json.kit).toEqual({ from: '0.5.10', to: '0.5.14', commit: null, unreleased: false })
+    expect(r.json.layer).toEqual({ from: 'github:like12like12s/nuxt-base#v0.5.10', to: 'github:like12like12s/nuxt-base#v0.5.14', file: 'ui/nuxt.config.ts' })
+    expect(read(dir, 'ui/nuxt.config.ts')).toContain(`extends: ['github:like12like12s/nuxt-base#v0.5.14']`)
+    expect(read(dir, 'api/src/kit/api/log.ts')).toContain('// kit 0.5.14')
+    const manifest = JSON.parse(read(dir, '.scaffold.json'))
+    expect(manifest).toMatchObject({ kit: '0.5.14', layerRef: 'github:like12like12s/nuxt-base#v0.5.14' })
     expect(cli(['check', dir, '--json'], { kit }).status).toBe(0)
 
     const after = snapshot(dir)
@@ -273,15 +300,29 @@ describe('update', () => {
   })
 
   it('warns instead of guessing when the layer tag is no longer in nuxt.config.ts', () => {
-    const kit = cloneKit('1.0.0')
+    const kit = cloneKit('0.5.10')
     const dir = project(['--kind', 'nuxt-app'], kit)
     writeFileSync(join(dir, 'nuxt.config.ts'), `export default defineNuxtConfig({ extends: [process.env.LAYER!] })\n`)
-    setKitVersion(kit, '1.1.0')
+    setKitVersion(kit, '0.5.11')
     const r = cli(['update', dir, '--json'], { kit })
     expect(r.status).toBe(0)
     expect(r.json.layer).toBeNull()
     expect(r.json.warnings[0]).toContain('by hand')
     expect(cli(['check', dir, '--json'], { kit }).status).toBe(1) // still behind — not papered over
+  })
+
+  it('warns instead of guessing when an installed layer is no longer pinned to a release tarball', () => {
+    const kit = cloneKit('1.0.0')
+    const dir = project(['--kind', 'nuxt-app'], kit)
+    const pkg = JSON.parse(read(dir, 'package.json'))
+    pkg.devDependencies['@like12like12s/nuxt-base'] = 'file:../nuxt-base'
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
+    setKitVersion(kit, '1.1.0')
+    const r = cli(['update', dir, '--json'], { kit })
+    expect(r.status).toBe(0)
+    expect(r.json.layer).toBeNull()
+    expect(r.json.warnings[0]).toContain('by hand')
+    expect(read(dir, 'package.json')).toContain('file:../nuxt-base')
   })
 })
 
@@ -289,34 +330,52 @@ describe('layer tag: nuxt.config.ts is what counts (t1088)', () => {
   const ref = (v: string) => `github:like12like12s/nuxt-base#v${v}`
 
   it('a tag edited by hand to an older one is drift although .scaffold.json still says the new one', () => {
-    const kit = cloneKit('1.2.0')
+    const kit = cloneKit('0.5.12')
     for (const [kind, config] of [['nuxt-app', 'nuxt.config.ts'], ['fullstack', 'ui/nuxt.config.ts']] as const) {
       const dir = project(['--kind', kind], kit)
       expect(cli(['check', dir, '--json'], { kit }).status, kind).toBe(0)
-      writeFileSync(join(dir, config), read(dir, config).replace(ref('1.2.0'), ref('1.1.0')))
-      expect(JSON.parse(read(dir, '.scaffold.json')).layerRef).toBe(ref('1.2.0'))
+      writeFileSync(join(dir, config), read(dir, config).replace(ref('0.5.12'), ref('0.5.11')))
+      expect(JSON.parse(read(dir, '.scaffold.json')).layerRef).toBe(ref('0.5.12'))
       const r = cli(['check', dir, '--json'], { kit })
       expect(r.status, kind).toBe(1)
-      expect(r.json).toMatchObject({ clean: false, drift: [], layer: { current: ref('1.1.0'), latest: ref('1.2.0'), behind: true } })
+      expect(r.json).toMatchObject({ clean: false, drift: [], layer: { current: ref('0.5.11'), latest: ref('0.5.12'), behind: true } })
 
       const u = cli(['update', dir, '--json'], { kit })
-      expect(u.json.layer).toEqual({ from: ref('1.1.0'), to: ref('1.2.0'), file: config })
-      expect(read(dir, config)).toContain(`extends: ['${ref('1.2.0')}']`)
+      expect(u.json.layer).toEqual({ from: ref('0.5.11'), to: ref('0.5.12'), file: config })
+      expect(read(dir, config)).toContain(`extends: ['${ref('0.5.12')}']`)
       expect(cli(['check', dir, '--json'], { kit }).status, kind).toBe(0)
     }
   })
 
   it('a stale manifest does not hide it either way: config ahead of the manifest is clean, and update records it', () => {
-    const kit = cloneKit('1.0.0')
+    const kit = cloneKit('0.5.10')
     const dir = project(['--kind', 'nuxt-app'], kit)
-    setKitVersion(kit, '1.1.0')
+    setKitVersion(kit, '0.5.11')
     // bumped by hand in nuxt.config.ts only
-    writeFileSync(join(dir, 'nuxt.config.ts'), read(dir, 'nuxt.config.ts').replace(ref('1.0.0'), ref('1.1.0')))
+    writeFileSync(join(dir, 'nuxt.config.ts'), read(dir, 'nuxt.config.ts').replace(ref('0.5.10'), ref('0.5.11')))
     const r = cli(['check', dir, '--json'], { kit })
-    expect(r.json.layer).toEqual({ current: ref('1.1.0'), latest: ref('1.1.0'), behind: false })
+    expect(r.json.layer).toEqual({ current: ref('0.5.11'), latest: ref('0.5.11'), behind: false })
     expect(r.status).toBe(0)
     cli(['update', dir, '--json'], { kit })
-    expect(JSON.parse(read(dir, '.scaffold.json')).layerRef).toBe(ref('1.1.0'))
+    expect(JSON.parse(read(dir, '.scaffold.json')).layerRef).toBe(ref('0.5.11'))
+  })
+
+  it('an installed layer: the tag package.json pins is what counts, and update bumps it there (t3800)', () => {
+    const kit = cloneKit('1.2.0')
+    const tarball = (v: string) => `https://github.com/like12like12s/nuxt-base/archive/refs/tags/v${v}.tar.gz`
+    for (const [kind, ui] of [['nuxt-app', ''], ['fullstack', 'ui/']] as const) {
+      const dir = project(['--kind', kind], kit)
+      expect(read(dir, `${ui}nuxt.config.ts`)).toContain('extends: [nuxtBase(import.meta.url)]')
+      expect(read(dir, `${ui}nuxt.config.ts`)).not.toMatch(/extends: \[['"]github:/)
+      writeFileSync(join(dir, `${ui}package.json`), read(dir, `${ui}package.json`).replace(tarball('1.2.0'), tarball('1.1.0')))
+      const r = cli(['check', dir, '--json'], { kit })
+      expect(r.status, kind).toBe(1)
+      expect(r.json.layer).toEqual({ current: ref('1.1.0'), latest: ref('1.2.0'), behind: true, installed: true })
+      const u = cli(['update', dir, '--json'], { kit })
+      expect(u.json.layer).toEqual({ from: ref('1.1.0'), to: ref('1.2.0'), file: `${ui}package.json` })
+      expect(read(dir, `${ui}package.json`)).toContain(tarball('1.2.0'))
+      expect(cli(['check', dir, '--json'], { kit }).status, kind).toBe(0)
+    }
   })
 
   // L11: inside() is lexical — a symlink in the project used to make `update` / `add` overwrite a file outside it

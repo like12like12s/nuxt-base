@@ -18,6 +18,17 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.14 -> 0.5.15
+
+- `nuxt.config.ts` + `package.json` of the UI (t3800) — extend the INSTALLED layer instead of `github:`: c12 deletes and
+  re-downloads a `github:` layer on every config load, so a second nuxt process on the same node_modules (a worktree
+  with symlinked node_modules, parallel gate steps) removes it under a running build (UNRESOLVED_IMPORT). `update`
+  keeps bumping the old form; to switch: add the devDependency
+  `"@like12like12s/nuxt-base": "https://github.com/like12like12s/nuxt-base/archive/refs/tags/v0.5.15.tar.gz"`, put
+  `import { nuxtBase } from '@like12like12s/nuxt-base/layer.mjs'` at the top of `nuxt.config.ts`, replace the extends
+  entry with `nuxtBase(import.meta.url)` (the current form: `scaffold update --show ui/nuxt.config.ts` in a fullstack app), `npm install`.
+  From then on `update` bumps the tag in package.json.
+
 ## 0.5.13 -> 0.5.14
 
 - Nothing to change. Input, Select and QuickChat's input draw `border-zinc-500` instead of `border-zinc-700` (t3798): a field
