@@ -4,7 +4,7 @@
 const LAYER_DIRS = ['app/', 'server/', 'shared/', 'modules/', 'public/']
 // package-lock.json: the app extends the layer by path, so the layer's imports resolve from the layer's node_modules,
 // which the lockfile shapes — a lock-only dep bump can split vue types just like a component edit.
-const LAYER_FILES = ['nuxt.config.ts', 'package.json', 'package-lock.json']
+const LAYER_FILES = ['nuxt.config.ts', 'package.json', 'package-lock.json', 'layer.mjs', 'layer.d.mts']
 
 /** @param {string} path repo-root-relative, forward slashes */
 export function isLayerPath(path) {

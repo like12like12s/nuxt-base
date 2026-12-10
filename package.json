@@ -4,6 +4,7 @@
   "description": "Nuxt 4 base layer: Tailwind 4 preset + design tokens, core UI components, async/empty/error patterns, head/OG defaults, auth hook point. Extend it, never copy it.",
   "type": "module",
   "main": "./nuxt.config.ts",
+  "types": "./layer.d.mts",
   "private": true,
   "scripts": {
     "dev": "nuxt dev playground --port 3517",
