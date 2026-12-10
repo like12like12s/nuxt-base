@@ -55,6 +55,14 @@
           <ul class="text-sm list-disc pl-5"><li>item 1</li><li>item 2</li></ul>
         </AsyncState>
       </div>
+      <!-- t3729: the skeleton is the real card list rendered with placeholder rows - the next block must not move when data lands -->
+      <Btn size="sm" data-test="skel-toggle" @click="cardsLoading = !cardsLoading">{{ cardsLoading ? 'load cards' : 'reload cards' }}</Btn>
+      <div data-test="skel-cards" class="grid gap-3 sm:grid-cols-2">
+        <AsyncState :pending="cardsLoading" placeholder>
+          <Card v-for="c in cardsLoading ? skeletonItems(CARD_SAMPLE, 2) : cards" :key="c.id" :title="c.title"><p class="text-sm">{{ c.body }}</p><Btn size="sm" variant="secondary" class="mt-3">Open</Btn></Card>
+        </AsyncState>
+      </div>
+      <p data-test="skel-after" class="text-sm">Text under the cards</p>
     </section>
 
     <section class="space-y-2">
@@ -74,4 +82,7 @@ const modal = ref(false)
 const mode = ref('a')
 const gain = ref(0)
 const demo = ref<'loading' | 'error' | 'empty' | 'data'>('data')
+const cardsLoading = ref(true)
+const CARD_SAMPLE = { title: 'Project name', body: 'A two-line description of about this length, as the real cards usually have.' }
+const cards = [{ id: 'a', title: 'Roomfit', body: 'Floor plans and furniture fitting for small rooms, shared with family.' }, { id: 'b', title: 'Pilot', body: 'Tasks, sessions and services across every machine in the house.' }]
 </script>

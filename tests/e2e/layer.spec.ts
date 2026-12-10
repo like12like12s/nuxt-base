@@ -45,6 +45,21 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   await page.getByRole('radio', { name: 'empty' }).click()
   await expect(page.getByTestId('async')).toContainText('ยังไม่มีรายการ')
 
+  // t3729: the cards' skeleton is the real component with placeholder rows - nothing below moves when the data lands
+  const cardsBox = page.getByTestId('skel-cards')
+  await expect(cardsBox.locator('.nb-skeleton')).toHaveCount(1)
+  await expect(cardsBox.getByRole('status')).toBeAttached()
+  // page coordinates: the click below scrolls the toggle into view
+  const docY = () => page.getByTestId('skel-after').evaluate(el => el.getBoundingClientRect().top + window.scrollY)
+  const before = await docY()
+  await cardsBox.screenshot({ path: 'test-results/skeleton-cards-loading.png' })
+  await page.getByTestId('skel-toggle').click()
+  await expect(cardsBox).toContainText('Roomfit')
+  await expect(cardsBox.locator('.nb-skeleton')).toHaveCount(0)
+  const after = await docY()
+  await cardsBox.screenshot({ path: 'test-results/skeleton-cards-loaded.png' })
+  expect(Math.abs(after - before), `moved ${after - before}px`).toBeLessThan(1)
+
   // auth hook disabled → ready + anonymous
   await expect(page.getByTestId('auth')).toHaveText('enabled=false ready=true user=anonymous')
 

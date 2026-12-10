@@ -9,6 +9,8 @@ import AsyncState from '../../app/components/AsyncState.vue'
 import ErrorState from '../../app/components/ErrorState.vue'
 import EmptyState from '../../app/components/EmptyState.vue'
 import LoadingState from '../../app/components/LoadingState.vue'
+import Skeleton from '../../app/components/Skeleton.vue'
+import { skeletonItems } from '../../app/utils/skeleton'
 import ConfirmModal from '../../app/components/ConfirmModal.vue'
 import Dropdown from '../../app/components/Dropdown.vue'
 import Select from '../../app/components/Select.vue'
@@ -38,12 +40,44 @@ describe('Btn', () => {
   })
 })
 
+describe('Skeleton (t3729: the real component, masked)', () => {
+  it('renders the real markup inert + aria-hidden with one status label, and marks text runs when there is no Highlight API', async () => {
+    const w = await mountSuspended(Skeleton, { props: { loading: true }, slots: { default: () => h('div', { class: 'card' }, [h('h3', 'Project name'), h('button', 'Open')]) } })
+    const mask = w.find('.nb-skeleton')
+    expect(mask.exists()).toBe(true)
+    expect(mask.attributes('inert')).toBeDefined()
+    expect(mask.attributes('aria-hidden')).toBe('true')
+    expect(mask.find('.card h3').exists()).toBe(true)
+    expect(w.findAll('[role="status"]')).toHaveLength(1)
+    await nextTick()
+    expect(mask.find('h3').attributes('data-skeleton-text')).toBeDefined()
+  })
+  it('shows the slot as is once loaded', async () => {
+    const w = await mountSuspended(Skeleton, { props: { loading: false }, slots: { default: () => h('p', 'real') } })
+    expect(w.find('.nb-skeleton').exists()).toBe(false)
+    expect(w.find('p').attributes('data-skeleton-text')).toBeUndefined()
+    expect(w.text()).toBe('real')
+  })
+  it('skeletonItems gives n copies with stable unique ids', () => {
+    const rows = skeletonItems({ name: 'Somchai' }, 3)
+    expect(rows.map(r => r.id)).toEqual(['skeleton-0', 'skeleton-1', 'skeleton-2'])
+    expect(rows[2]!.name).toBe('Somchai')
+    expect(skeletonItems((i) => ({ n: i }), 2).map(r => r.n)).toEqual([0, 1])
+  })
+})
+
 describe('AsyncState order (loading → error → empty → content)', () => {
   it('shows the skeleton, never the empty state, while pending', async () => {
     const w = await mountSuspended(AsyncState, { props: { pending: true, empty: true }, slots: { default: () => 'content' } })
     expect(w.find('[role="status"]').exists()).toBe(true)
     expect(w.text()).not.toContain('ยังไม่มีข้อมูล')
     expect(w.text()).not.toContain('content')
+  })
+  it('placeholder: the first load renders the slot itself as the skeleton (real shape), not grey rows', async () => {
+    const w = await mountSuspended(AsyncState, { props: { pending: true, placeholder: true, empty: true }, slots: { default: () => h('ul', [h('li', 'row')]) } })
+    expect(w.find('.nb-skeleton ul li').exists()).toBe(true)
+    expect(w.find('.animate-pulse').exists()).toBe(false)
+    expect(w.text()).not.toContain('ยังไม่มีข้อมูล')
   })
   it('keeps content during a refetch when data already exists', async () => {
     const w = await mountSuspended(AsyncState, { props: { pending: true, hasData: true }, slots: { default: () => 'content' } })
