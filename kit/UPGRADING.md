@@ -18,6 +18,11 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.12 -> 0.5.13
+
+- Nothing to change. New: `<Skeleton :loading>` + `skeletonItems(sample, n)` + `<AsyncState placeholder>` (t3729) - the
+  first load renders the real component with placeholder rows, masked, so nothing moves when the data lands.
+
 ## 0.5.11 -> 0.5.12
 
 - `docker/docker-compose.yml` and `.env` of a `fullstack` app with `auth` (t2951) — the locked auth bridge now also

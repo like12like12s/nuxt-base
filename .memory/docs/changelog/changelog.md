@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t3729 — Skeleton from the real component (nothing moves when data lands)
+- Released in **v0.5.13**: gate 706 pass, layer e2e 6/6 (incl. the new skeleton -> loaded box check, 0px move), test:layer-app PASS, gate:kit 21/21 before the bump.
+- Why: the user keeps seeing UIs move while loading / when loading finishes, and skeletons that do not look like the real UI (hand-drawn grey rows, `LoadingState`).
+- What: `app/components/Skeleton.vue` - `<Skeleton :loading>` wraps the real markup (display:contents, inert, aria-hidden, one role=status); text runs painted per line through the CSS Custom Highlight API (fallback: `data-skeleton-text` on the parent, attributes only), controls/media become grey boxes of their own size; masking CSS lives in the component so the templates mirror works in plain Vue. `app/utils/skeleton.ts` `skeletonItems(sample, n)` (auto-imported). `AsyncState` `placeholder` prop renders the default slot masked on first load instead of grey rows. Playground demo + e2e + unit tests. Rules: ~/.agent-memory/skills/ui-rules-always/references/loading-and-stability.md; lens checks LAYOUT-010/011.
+
 ### t2951 — auth bridge requires the proxy's hop secret (a trusted address is a whole host)
 - Released in **v0.5.12** (with t3424, t3426): gate 702, test:smoke 6/6, test:layer-app PASS, gate:kit 21/21 before the tag. Consumers moved: kit-ref + reminders-ui (both fullstack+auth) to 0.5.12 and deployed; forged `Remote-User` straight to their UI ports from the proxy host = 401, the request as the proxy sends it (hop secret + identity) = 200. Note for layer consumers: Select now puts `data-testid` on the native `<select>` (t2546) — `getByTestId(x).locator('select')` breaks.
 - Cause: the locked UI auth bridge (`kit/runtime/auth/bridge.ts`) vouched for identity headers on the TCP peer alone (AUTH_BRIDGE_TRUSTED_PROXIES). In the house that address is the whole proxy host (Caddy plus other services): any process there could call a fullstack UI port directly with forged `Remote-User` (kit-ref :3003). reminders-ui had patched it app-side (`ui/server/utils/proxy-guard.ts`, t2792).
