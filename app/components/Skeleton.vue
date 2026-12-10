@@ -12,10 +12,11 @@
 <script setup lang="ts">
 // Skeleton derived from the real component (t3729): wrap the real markup and feed it placeholder data while pending
 // (skeletonItems(sample, n)); every text run, control and media box turns into a grey block of its own size, so the
-// placeholder cannot differ in shape from what replaces it and nothing moves when the data lands.
+// placeholder cannot differ in shape from what replaces it and nothing moves when the data lands. Self-contained (the
+// masking CSS is below, unscoped) so the ~/.dev-mem/templates mirror works in plain Vue apps too.
 // Text runs are painted through the CSS Custom Highlight API (the grey follows each line of glyphs, like the real text);
 // browsers without it get the text's parent element filled instead (data-skeleton-text). Only attributes are added -
-// the DOM Vue owns is never restructured. Masking CSS: base.css (.nb-skeleton). Rules: ui-rules-always/references/loading-and-stability.md.
+// the DOM Vue owns is never restructured. Rules: ui-rules-always/references/loading-and-stability.md.
 //   <Skeleton :loading="pending"><Row v-for="r in pending ? skeletonItems(SAMPLE, 5) : rows" :key="r.id" :row="r" /></Skeleton>
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
 
@@ -54,3 +55,21 @@ onUpdated(mark)
 watch(() => props.loading, () => nextTick(mark))
 onBeforeUnmount(clear)
 </script>
+
+<style>
+/* <Skeleton> (t3729): the real component rendered with placeholder data, masked. Text turns transparent and every
+ * text run (Custom Highlight API; fallback: its parent element), control and media box gets a grey fill of its own
+ * size; frames (borders, card backgrounds) stay, so the skeleton has the loaded layout's exact shape. */
+.nb-skeleton * { color: transparent !important; caret-color: transparent; text-decoration-color: transparent !important; pointer-events: none; user-select: none; }
+.nb-skeleton :where(button, input, select, textarea, img, svg, video, canvas, progress, meter, [data-skeleton-text], [data-skeleton-block]) {
+  background-color: var(--color-skeleton, rgb(113 113 122 / 0.28)) !important; box-shadow: none !important;
+  animation: nb-skeleton-pulse 1.6s ease-in-out infinite;
+}
+.nb-skeleton :where([data-skeleton-text]:not(button, input, select, textarea)) { border-radius: 0.25rem; }
+.nb-skeleton :where(img, video) { object-position: -99999px 0; }
+.nb-skeleton svg * { fill: transparent !important; stroke: transparent !important; }
+.nb-skeleton ::placeholder { color: transparent; }
+::highlight(nb-skeleton) { background-color: var(--color-skeleton, rgb(113 113 122 / 0.28)); color: transparent; }
+@keyframes nb-skeleton-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .nb-skeleton * { animation: none !important; } }
+</style>
