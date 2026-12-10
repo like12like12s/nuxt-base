@@ -22,6 +22,10 @@ describe('migrateConfig', () => {
 })
 
 describe('migratePackage', () => {
+  it('never pins below a tarball the app already pins', () => {
+    const out = migratePackage(JSON.stringify({ devDependencies: { '@like12like12s/nuxt-base': tarball('0.5.20') } }), '0.5.15')
+    expect(JSON.parse(out).devDependencies['@like12like12s/nuxt-base']).toBe(tarball('0.5.20'))
+  })
   it('pins the tarball in devDependencies (sorted), keeps the indent, moves it out of dependencies', () => {
     const out = migratePackage(`{\n    "name": "a",\n    "dependencies": { "@like12like12s/nuxt-base": "x", "nuxt": "^4" },\n    "devDependencies": { "vitest": "^5" }\n}\n`, '0.5.15')
     const pkg = JSON.parse(out)

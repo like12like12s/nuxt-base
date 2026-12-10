@@ -360,6 +360,14 @@ describe('layer tag: nuxt.config.ts is what counts (t1088)', () => {
     expect(JSON.parse(read(dir, '.scaffold.json')).layerRef).toBe(ref('0.5.11'))
   })
 
+  it('a half-migrated app (tarball pinned, config still extends github:) reads the config tag — what the build uses', () => {
+    const kit = cloneKit('0.5.20')
+    const dir = project(['--kind', 'nuxt-app'], kit)
+    writeFileSync(join(dir, 'nuxt.config.ts'), `export default defineNuxtConfig({ extends: ['${ref('0.5.14')}'] })\n`)
+    const r = cli(['check', dir, '--json'], { kit })
+    expect(r.json.layer).toEqual({ current: ref('0.5.14'), latest: ref('0.5.20'), behind: true })
+  })
+
   it('an installed layer: the tag package.json pins is what counts, and update bumps it there (t3800)', () => {
     const kit = cloneKit('1.2.0')
     const tarball = (v: string) => `https://github.com/like12like12s/nuxt-base/archive/refs/tags/v${v}.tar.gz`

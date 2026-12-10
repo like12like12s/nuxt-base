@@ -102,9 +102,11 @@ function diff(kit, dir) {
   if (ui) {
     // The ref the build really uses is the one in nuxt.config.ts — .scaffold.json only remembers what was generated.
     // A hand-edited older tag must read as drift, so the config wins whenever it names a tag of the layer.
-    // An installed layer (package.json pins the tarball) is what the build uses, ahead of any tag text in the config.
-    const inPackage = layerRefInPackage(join(dir, ui.dir, 'package.json'))
-    const inConfig = inPackage ?? layerRefInConfig(join(dir, ui.dir, 'nuxt.config.ts'))
+    // A `github:` tag still in the config is what the build extends (a half-migrated app); otherwise the tarball the UI
+    // package.json pins (installed layer).
+    const configRef = layerRefInConfig(join(dir, ui.dir, 'nuxt.config.ts'))
+    const inPackage = configRef ? null : layerRefInPackage(join(dir, ui.dir, 'package.json'))
+    const inConfig = configRef ?? inPackage
     const current = inConfig ?? manifest.layerRef ?? null
     layer = { current, latest: kit.layerRef, behind: isBehind(current, kit.layerRef), ...(inPackage ? { installed: true } : {}) }
     fromConfig = inConfig !== null

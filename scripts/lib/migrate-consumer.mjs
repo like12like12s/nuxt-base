@@ -21,9 +21,14 @@ export function migrateConfig(text) {
   return { text: out, changed: true }
 }
 
-/** package.json text -> text with the layer pinned to `version`; keeps the file's own indent. */
+const parts = (v) => v.split('.').map(Number)
+const newer = (a, b) => { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false }
+
+/** package.json text -> text with the layer pinned to `version` (never below a tarball it already pins); keeps the indent. */
 export function migratePackage(text, version) {
   const pkg = JSON.parse(text)
+  const pinned = /\/v(\d+\.\d+\.\d+)\.tar\.gz$/.exec(pkg.devDependencies?.[PACKAGE] ?? '')?.[1]
+  if (pinned && newer(pinned, version)) version = pinned
   const indent = /^\{\n([ \t]+)"/.exec(text)?.[1] ?? '  '
   if (pkg.dependencies?.[PACKAGE]) delete pkg.dependencies[PACKAGE]
   const dev = { ...pkg.devDependencies, [PACKAGE]: tarball(version) }

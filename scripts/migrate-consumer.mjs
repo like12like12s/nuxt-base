@@ -30,9 +30,11 @@ if (!/^\d+\.\d+\.\d+$/.test(version) || version.split('.').map(Number).reduce((a
   process.exit(2)
 }
 try {
+  // Both computed before either is written: a package.json that does not parse must not leave a half-migrated app.
   const c = migrateConfig(readFileSync(config, 'utf8'))
+  const pkgText = migratePackage(readFileSync(pkgFile, 'utf8'), version)
+  writeFileSync(pkgFile, pkgText)
   if (c.changed) writeFileSync(config, c.text)
-  writeFileSync(pkgFile, migratePackage(readFileSync(pkgFile, 'utf8'), version))
   console.log(`migrate-consumer: ${dir} -> nuxt-base ${version} installed${c.changed ? '' : ' (config already on nuxtBase)'} — now: npm install, gate, build`)
 } catch (err) {
   console.error(`migrate-consumer: ${config}: ${err.message}`)
