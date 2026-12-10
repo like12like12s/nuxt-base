@@ -24,6 +24,9 @@ installed (bumped without `npm install`) or the layer is not installed. Do **not
 any more: c12 deletes `node_modules/.c12/<layer>` and downloads it again on **every** config load, so a second nuxt
 process on the same node_modules (a worktree with symlinked node_modules, parallel gate steps) removes the layer under a
 running build — UNRESOLVED_IMPORT (t3770, t3800). The layer's prepare script does not run on install (tarball dep).
+Moving an app off `github:`: `node scripts/migrate-consumer.mjs <dir with nuxt.config.ts>` (this checkout) rewrites the
+extends + pins the tarball; then `npm install`. npm now enforces the layer's peer ranges — an app on an older
+tailwindcss/@tailwindcss/vite gets ERESOLVE: raise them to the layer's (`npm i -D tailwindcss@^4.3.5 @tailwindcss/vite@^4.3.5`).
 
 - The layer already sets `ssr: false`, the Tailwind Vite plugin, `base.css`, head defaults (lang th, dark class, viewport,
   theme-color, favicon). Do **not** add `@nuxtjs/tailwindcss` or a second `tailwindcss()` plugin.
