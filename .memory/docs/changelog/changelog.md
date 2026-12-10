@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t3805 — the other 21 consumers moved to the installed layer; nuxt is a layer peer (unreleased)
+- Moved off `github:` extends to the v0.5.15 tarball + `nuxtBase()` (each: its tests + build + deploy by its own path + live asset-hash check): agent-monitor, furnifit, roomfit, pagewatch, story-video, affiliate-video (hand-written inline form -> nuxtBase()), gitrev, drill, metool, md-converter, mymeals, defect-clear, keeper, notifer, dock, kit-ref + card-shop-poc (scaffold update 0.5.12/0.5.10 -> 0.5.15, check clean), dcasim. Built + pushed, not deployed: codelore (on-demand, stopped), orbit + health-dash (services closed). Not redeployed: metool's secondary CF Pages copy.
+- Fallout fixed app-side: tailwind ^4.3.5 (drill, roomfit), lucide-vue-next ^1 (pagewatch), roomfit e2e selectors -> `select[data-testid]` (Select testid now on the native select), affiliate-video layer.spec pinned the old form.
+- Cause found on furnifit (npm workspace): its lockfile kept `nuxt` in web/node_modules while the layer installs at the root, so the layer's `modules/spa-generate.ts` could not resolve `nuxt/kit` (`nuxt prepare` failed). The layer never declared nuxt as a peer. Fix: `nuxt` in peerDependencies (same range as devDependencies) + unit test that every bare import in modules/ is a peer (fails without the fix); README note. Rides the next tag; furnifit was fixed by a clean reinstall.
+- gate 726 pass, test:smoke 6/6, test:layer-app PASS.
+
 ### t3800 — consumers install the layer (tarball devDependency) instead of `extends: ['github:…']`
 - Released in **v0.5.15**: gate 719 pass, test:smoke 6/6, test:layer-app PASS; a freshly generated nuxt-app against a local tarball of HEAD: its gate (typecheck/lint/test) + build pass, a package.json bumped without npm install stops the config load.
 - Why: c12 3.3.4 `resolveConfig` removes `node_modules/.c12/<layer>` and re-downloads a `github:` layer on every config load, so a second nuxt process on the same node_modules (worktree with symlinked node_modules, parallel gate steps) deletes the layer under a running build — affiliate-video deploy-web UNRESOLVED_IMPORT 2026-12-10 (t3770, fixed there by hand in 7cdb9cb).
