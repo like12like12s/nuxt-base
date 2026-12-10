@@ -565,6 +565,16 @@ describe('Input / Select keep a visible keyboard focus ring (t2110)', () => {
     expect(s.find('select').classes()).toContain('focus-visible:ring-2')
     expect(s.find('select').classes()).toContain('h-9')
   })
+  // WCAG 1.4.11 field boundary >= 3:1 (lens BORDER-004): zinc-500 is 4.1/3.7/3.1:1 on zinc-950/900/800,
+  // zinc-700 only 1.9/1.7/1.4:1 (t3798).
+  it('Input and Select draw a border-zinc-500 boundary, not zinc-700', async () => {
+    const i = await mountSuspended(Input, { props: { modelValue: '' } })
+    const s = await mountSuspended(Select, { props: { modelValue: 'a' }, slots: { default: () => [h('option', { value: 'a' }, 'a')] } })
+    for (const c of [i.find('input').classes(), s.find('select').classes()]) {
+      expect(c).toContain('border-zinc-500')
+      expect(c).not.toContain('border-zinc-700')
+    }
+  })
 })
 
 describe('Input (t2153: min/max pass-through + month type) / Field (t2153: error line)', () => {

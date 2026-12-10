@@ -111,7 +111,7 @@ function onKey(e: KeyboardEvent) {
     <!-- Input -->
     <div class="p-2 border-t border-zinc-800">
       <div class="flex gap-2">
-        <input ref="inputEl" v-model="input" @keyup.enter="send" placeholder="Ask anything... (Cmd+K)" class="flex-1 bg-zinc-900 border border-zinc-700 rounded-lg px-3 h-9 text-sm text-zinc-200 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-600" />
+        <input ref="inputEl" v-model="input" @keyup.enter="send" placeholder="Ask anything... (Cmd+K)" class="flex-1 bg-zinc-900 border border-zinc-500 rounded-lg px-3 h-9 text-sm text-zinc-200 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400" />
         <button @click="send" :disabled="loading || !input.trim()" class="bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-zinc-100 text-xs px-3 py-1.5 rounded-lg transition">Send</button>
       </div>
     </div>

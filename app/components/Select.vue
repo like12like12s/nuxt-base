@@ -5,7 +5,7 @@
       :value="modelValue"
       :aria-label="label"
       @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
-      :class="['w-full appearance-none bg-zinc-800 border border-zinc-700 rounded-lg focus:outline-none focus-visible:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-500/40 transition disabled:cursor-not-allowed disabled:opacity-50', sizes[size]]"
+      :class="['w-full appearance-none bg-zinc-800 border border-zinc-500 rounded-lg focus:outline-none focus-visible:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-500/40 transition disabled:cursor-not-allowed disabled:opacity-50', sizes[size]]"
     >
       <slot />
     </select>
