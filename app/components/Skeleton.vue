@@ -1,8 +1,8 @@
 <template>
   <template v-if="loading">
-    <span class="sr-only" role="status">{{ text }}</span>
+    <span class="nb-skeleton-sr" role="status">{{ text }}</span>
     <!-- display:contents: the masked markup lays out exactly where the real content will (same grid/flex parent) -->
-    <div ref="root" class="nb-skeleton contents" aria-busy="true" aria-hidden="true" inert>
+    <div ref="root" class="nb-skeleton" aria-busy="true" aria-hidden="true" inert>
       <slot />
     </div>
   </template>
@@ -18,6 +18,9 @@
 // browsers without it get the text's parent element filled instead (data-skeleton-text). Only attributes are added -
 // the DOM Vue owns is never restructured. Rules: ui-rules-always/references/loading-and-stability.md.
 //   <Skeleton :loading="pending"><Row v-for="r in pending ? skeletonItems(SAMPLE, 5) : rows" :key="r.id" :row="r" /></Skeleton>
+// Placeholder rows are real mounted components: keep their side effects off sample data (no per-row fetch, no real
+// image src - inert blocks input, not network or onMounted). Loading -> loaded remounts the rows (a new subtree).
+// Borders that fall back to currentColor turn transparent with the text; give frames an explicit border colour.
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
 
 const props = withDefaults(defineProps<{ loading?: boolean; label?: string }>(), { loading: true, label: undefined })
@@ -57,9 +60,11 @@ onBeforeUnmount(clear)
 </script>
 
 <style>
+.nb-skeleton { display: contents; }
+.nb-skeleton-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* <Skeleton> (t3729): the real component rendered with placeholder data, masked. Text turns transparent and every
  * text run (Custom Highlight API; fallback: its parent element), control and media box gets a grey fill of its own
- * size; frames (borders, card backgrounds) stay, so the skeleton has the loaded layout's exact shape. */
+ * size; frames (explicit border colours, card backgrounds) stay, so the skeleton has the loaded layout's exact shape. */
 .nb-skeleton * { color: transparent !important; caret-color: transparent; text-decoration-color: transparent !important; pointer-events: none; user-select: none; }
 .nb-skeleton :where(button, input, select, textarea, img, svg, video, canvas, progress, meter, [data-skeleton-text], [data-skeleton-block]) {
   background-color: var(--color-skeleton, rgb(113 113 122 / 0.28)) !important; box-shadow: none !important;
