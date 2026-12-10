@@ -4,6 +4,13 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t3798 — field borders zinc-700 -> zinc-500 (a >= 3:1 field boundary)
+- Released in **v0.5.14**: gate 707 pass, test:smoke 6/6, test:layer-app PASS.
+- Why: lens BORDER-004 (standard 1.17.0, t3598) flagged 26/26 lens UI fields at 1.3-1.8:1. The layer's `Input`/`Select` drew `border-zinc-700` = 1.9/1.7/1.4:1 on zinc-950/900/800, under the 3:1 field boundary of WCAG 1.4.11 (ui-rules-always borders-dividers.md says `border-zinc-500`).
+- What: `Input.vue`, `Select.vue`, `QuickChat.vue` input -> `border-zinc-500` (4.1/3.7/3.1:1); QuickChat focus `zinc-600` -> `zinc-400` (the old focus colour would be darker than rest). Unit test pins the class. Templates mirror re-synced.
+- Sweep: the other `border-zinc-700` in app/components are menus/toasts/panels/segmented (not fields — BORDER-003 wants those faint). Not changed: `SearchSpotlight` input (borderless inside the palette panel, a different pattern). Consumers get it on their next tag bump; app-side fields that copied the old classes stay 1.9:1.
+- Calibration data: ~/archive/research/t3798/. The meejaa + printq demo items of t3798 moved to t3799.
+
 ### t3729 — Skeleton from the real component (nothing moves when data lands)
 - Released in **v0.5.13**: gate 706 pass, layer e2e 6/6 (incl. the new skeleton -> loaded box check, 0px move), test:layer-app PASS, gate:kit 21/21 before the bump.
 - Why: the user keeps seeing UIs move while loading / when loading finishes, and skeletons that do not look like the real UI (hand-drawn grey rows, `LoadingState`).

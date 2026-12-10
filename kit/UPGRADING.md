@@ -18,6 +18,11 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.13 -> 0.5.14
+
+- Nothing to change. Input, Select and QuickChat's input draw `border-zinc-500` instead of `border-zinc-700` (t3798): a field
+  boundary >= 3:1 on zinc-950/900/800 (WCAG 1.4.11, lens BORDER-004). App-side fields copied from the old classes keep 1.9:1.
+
 ## 0.5.12 -> 0.5.13
 
 - Nothing to change. New: `<Skeleton :loading>` + `skeletonItems(sample, n)` + `<AsyncState placeholder>` (t3729) - the
