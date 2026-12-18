@@ -361,6 +361,12 @@ async function gateCombo(combo, index) {
         if (!html.includes('<div id="__nuxt">')) throw new StepError('/ did not return the SPA shell')
       })
       if (combo.e2e && !flags['no-e2e']) {
+        // The project's playwright range resolves at `npm install`, so a fresh scaffold can pull a release whose
+        // browser build this machine never downloaded (t4528: 1259 missing, 11 e2e combos red). Install the build
+        // the installed playwright pins; a no-op when present, and playwright's own cache lock makes the parallel
+        // combos safe. No --with-deps: system libs are the machine's job (sudo), not the gate's.
+        begin('ui: playwright install chromium (the build this playwright pins)')
+        await run(log, 'npx', ['playwright', 'install', 'chromium'], { cwd: uiDir, timeout: 600_000 })
         if (combo.smoke) {
           // the generated T1 script itself (GATE.md tiers), not the raw runner: build + the @smoke grep + the
           // heavy-run helper in globalSetup — a no-op here, HEAVY_RUN_HELD=1 from the kit gate's own queue slot
