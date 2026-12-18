@@ -4,6 +4,13 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t4528 — kit gate installs the Playwright browser its scaffolds pin
+- pulse `kit-gate-weekly` failed 2026-12-17 (2 runs): 11/21 combos red at `browserType.launch`, `chromium_headless_shell-1259` missing. The generated projects' playwright range resolves at `npm install`, so a fresh scaffold pulled a newer playwright than any browser the machine had downloaded; the gate never ran `playwright install`.
+- Fix: `kit/tests/kit-gate.mjs` runs `npx playwright install chromium` in the ui dir before the e2e step of each e2e combo (no-op when present; playwright's cache lock covers the parallel combos; no `--with-deps`, no sudo).
+- Sweep: the only other `playwright install` in the kit is the generated CI workflow (`--with-deps`, already there).
+- Behind it, a second break: kysely 0.29.10 (2026-12-17) no longer lets `Transaction<DB>` pass as `Kysely<any>`, so every api/fullstack scaffold failed `tsc` at `audited()` -> `writeAudit(trx, …)` (9 combos). Fix: `writeAudit<DB>(db: Kysely<DB>)` widens inside. The other `Kysely<any>` params in kit/runtime are never handed a Transaction. Not caught by nuxt-base's own typecheck (passes even on 0.29.10; only the scaffold's strict NodeNext tsc trips) — the weekly kit gate is the layer that catches it, and did.
+- Proof: nuxt-base gate 726 pass; full `kit-gate-weekly.sh` 21/21 in 246 s (was 10/21, then 12/21 with only the browser fix).
+
 ### t3805 — the other 21 consumers moved to the installed layer; nuxt is a layer peer (unreleased)
 - Moved off `github:` extends to the v0.5.15 tarball + `nuxtBase()` (each: its tests + build + deploy by its own path + live asset-hash check): agent-monitor, furnifit, roomfit, pagewatch, story-video, affiliate-video (hand-written inline form -> nuxtBase()), gitrev, drill, metool, md-converter, mymeals, defect-clear, keeper, notifer, dock, kit-ref + card-shop-poc (scaffold update 0.5.12/0.5.10 -> 0.5.15, check clean), dcasim. Built + pushed, not deployed: codelore (on-demand, stopped), orbit + health-dash (services closed). Not redeployed: metool's secondary CF Pages copy.
 - Fallout fixed app-side: tailwind ^4.3.5 (drill, roomfit), lucide-vue-next ^1 (pagewatch), roomfit e2e selectors -> `select[data-testid]` (Select testid now on the native select), affiliate-video layer.spec pinned the old form.
