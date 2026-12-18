@@ -65,8 +65,10 @@ export interface AuditEntry {
 }
 
 /** Insert the audit row. Pass the transaction of the write it describes. */
-export async function writeAudit(db: Kysely<any>, entry: AuditEntry): Promise<void> {
-  await db
+export async function writeAudit<DB>(db: Kysely<DB>, entry: AuditEntry): Promise<void> {
+  // the audit table is the kit's own, not part of the app's DB type; widening here (not at the caller) also takes a
+  // Transaction<DB>, which kysely >=0.29.10 no longer lets pass as Kysely<any> (t4528)
+  await (db as unknown as Kysely<any>)
     .insertInto('audit')
     .values({
       id: newId(),
