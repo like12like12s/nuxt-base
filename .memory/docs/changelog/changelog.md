@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t4813 — release v0.5.16 (kit writeAudit fix + kit-gate browser install + nuxt layer peer)
+- Released in **v0.5.16**: gate 726 pass, test:smoke 6/6, test:layer-app PASS.
+- Why: pulse kit-drift flagged remind + kit-ref with a modified locked `api/src/kit/db/repo.ts` under kit 0.5.15 — both carry the t4528 `writeAudit<DB>` fix (identical to kit HEAD 81caef2) that was never tagged. Without a release, `scaffold update` would put the old file back and break `tsc` under kysely 0.29.10.
+- Carries: t4528 (repo.ts, kit-gate playwright install), t3805 (nuxt peer + migrate-consumer script).
+
 ### t4528 — kit gate installs the Playwright browser its scaffolds pin
 - pulse `kit-gate-weekly` failed 2026-12-17 (2 runs): 11/21 combos red at `browserType.launch`, `chromium_headless_shell-1259` missing. The generated projects' playwright range resolves at `npm install`, so a fresh scaffold pulled a newer playwright than any browser the machine had downloaded; the gate never ran `playwright install`.
 - Fix: `kit/tests/kit-gate.mjs` runs `npx playwright install chromium` in the ui dir before the e2e step of each e2e combo (no-op when present; playwright's cache lock covers the parallel combos; no `--with-deps`, no sudo).
