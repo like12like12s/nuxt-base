@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.17 -> next
+## 0.5.17 -> 0.5.18
 
 - `ui/server/routes/api/[...path].ts` of a `fullstack` app (t4868) — an API redirect (OAuth consent, a signed download URL)
   now reaches the browser; h3's `proxyRequest` followed it on the UI server and returned the target's HTML under the app's
