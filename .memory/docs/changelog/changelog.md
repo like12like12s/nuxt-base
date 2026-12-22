@@ -9,6 +9,7 @@ description: Change history of nuxt-base (newest first)
 - IP hosts: mysql2 3.27 passes node no name for them, so node checks the certificate against `localhost` (a valid IP certificate is refused, a `localhost` one accepted). `parseDatabaseUrl` refuses `?ssl=true` with an IP address and says why. Private CA: `NODE_EXTRA_CA_CERTS`, unchanged (now in the db usage doc).
 - `?ssl=false&ssl=true` is refused too: the first value won, which silently meant no TLS (blind review).
 - Tests: `kit/tests/runtime-db-tls.spec.ts`, a stand-in server that presents a chosen certificate and counts logins (wrong host: 1 login before the fix, 0 after). Not caught earlier because no test ever opened a TLS connection; this one runs in `gate`, no MySQL needed.
+- `ai verify` was red on any commit: since ai-cli t4872 (2026-12-22) its clean checkout has a real node_modules with one symlink per package, so `vitest.config.ts` allowed the wrong directory and every nuxt-environment spec failed on `/@fs/…/entry.mjs`. The config (repo + nuxt-app template) now also allows the node_modules the real `@nuxt/test-utils` sits in; `clean-checkout.spec.ts` replays both layouts. Same config, not fixed here: card-shop-poc, wallpaper-picker, remind, kit-ref, reminders-ui (UPGRADING step).
 - Sweep: the only TLS setting for mysql2 in the repo. Generated projects (remind, kit-ref, reminders-ui) are set up for SQLite.
 
 ### t4868 — fullstack kind: the UI's /api proxy hands API redirects to the browser

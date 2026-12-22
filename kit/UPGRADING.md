@@ -24,6 +24,9 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
   for the host in the URL; before, any certificate from a trusted CA was accepted. A URL whose host is an IP address or
   another alias of the server stops connecting (`HANDSHAKE_SSL_ERROR`, or a `DATABASE_URL:` error at start for an IP): use the
   name on the certificate. Private CA: `NODE_EXTRA_CA_CERTS`, as before. Without `?ssl=true` nothing changes.
+- `vitest.config.ts` of the UI (t4970) — unit tests in a clean checkout whose node_modules holds one symlink per package failed
+  with `Cannot find module '/@fs/…/entry.mjs'`: take the `testUtils` + `nodeModules` lines (and the `node:path` import)
+  from `scaffold update --show <path of vitest.config.ts>`.
 
 ## 0.5.17 -> 0.5.18
 
