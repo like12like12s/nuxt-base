@@ -119,6 +119,9 @@ describe('new — composition', () => {
     expect(read(dir, 'ui/nuxt.config.ts')).toContain('port: 3921')
     expect(read(dir, 'ui/.env.example')).toContain('API_URL=http://127.0.0.1:3920')
     expect(read(dir, 'ui/server/utils/api-target.ts')).toContain('http://127.0.0.1:3920')
+    // an API redirect has to reach the browser: plain proxyRequest follows it on the UI server
+    expect(read(dir, 'ui/server/routes/api/[...path].ts')).toContain('=> proxyToApi(event, ')
+    expect(existsSync(join(dir, 'ui/tests/unit/api-proxy.spec.ts'))).toBe(true)
     expect(existsSync(join(dir, 'DESIGN.md'))).toBe(true)
   })
 

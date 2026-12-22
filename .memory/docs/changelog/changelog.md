@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t4868 — fullstack kind: the UI's /api proxy hands API redirects to the browser
+- h3's `proxyRequest` fetches with `redirect: 'follow'`, so an API 3xx (OAuth consent, signed download URL) was followed on the UI server and the browser got the target's HTML under our URL (found on remind, t4771).
+- New app-owned `ui/server/utils/api-proxy.ts` (`proxyToApi`, `redirect: 'manual'`) + `ui/tests/unit/api-proxy.spec.ts` (real HTTP: external redirect, internal redirect not followed, plain answer); the /api route uses it with and without `auth`. UPGRADING has the by-hand step.
+- Sweep of every `proxyRequest` in ~/projects: same option set in gitrev, defect-clear, codelore, lens, pilot, notifer, td, ux-tracker, roomfit, printq, health-dash (only health-dash's API redirects today; its service is closed) and kit-ref. Left alone: prompt-optimizer + poke (archived), imgen (ComfyUI image fetch, not an API proxy), open-design (third-party); pulse + recall proxy through nitro `routeRules` (same default; neither API sends redirects).
+
 ### t4898 — mysql2 past GHSA-f763-mv98-7rv9 (SQL injection under NO_BACKSLASH_ESCAPES), non-TLS login kept working
 - Released in **v0.5.17**.
 - mysql2 `^3.24.6` -> `^3.26.1` in the repo (lock 3.27.0) and in the kit's `db` module.

@@ -135,7 +135,7 @@ describe('auth module', () => {
       const route = read(dir, 'ui/server/routes/api/[...path].ts')
       expect(route).toContain("import { authBridgeFromEnv } from '../../kit/auth-bridge'")
       expect(route.indexOf('bridge(event.node.req.headers, event.node.req.socket.remoteAddress, event.node.req.rawHeaders)')).toBeGreaterThan(-1)
-      expect(route.indexOf('bridge(event.node.req.headers')).toBeLessThan(route.indexOf('return proxyRequest('))
+      expect(route.indexOf('bridge(event.node.req.headers')).toBeLessThan(route.indexOf('return proxyToApi('))
       expect(route).not.toMatch(/@kit:/)
       expect(r.json.files).toContain('ui/tests/unit/auth-bridge.spec.ts')
     })

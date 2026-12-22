@@ -7,6 +7,7 @@
 // (AUTH_BRIDGE_TRUSTED_PROXIES + AUTH_BRIDGE_HOP_SECRET + AUTH_PROXY_SECRET).
 import { authBridgeFromEnv } from '../../kit/auth-bridge'
 // @kit:end
+import { proxyToApi } from '../../utils/api-proxy'
 import { apiTarget } from '../../utils/api-target'
 
 // @kit:if auth
@@ -14,8 +15,8 @@ const bridge = authBridgeFromEnv()
 
 export default defineEventHandler((event) => {
   bridge(event.node.req.headers, event.node.req.socket.remoteAddress, event.node.req.rawHeaders)
-  return proxyRequest(event, apiTarget(process.env.API_URL, event.path))
+  return proxyToApi(event, apiTarget(process.env.API_URL, event.path))
 })
 // @kit:else
-export default defineEventHandler((event) => proxyRequest(event, apiTarget(process.env.API_URL, event.path)))
+export default defineEventHandler((event) => proxyToApi(event, apiTarget(process.env.API_URL, event.path)))
 // @kit:end

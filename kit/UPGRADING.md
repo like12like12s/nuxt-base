@@ -18,6 +18,14 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.17 -> next
+
+- `ui/server/routes/api/[...path].ts` of a `fullstack` app (t4868) — an API redirect (OAuth consent, a signed download URL)
+  now reaches the browser; h3's `proxyRequest` followed it on the UI server and returned the target's HTML under the app's
+  URL. Take the new `ui/server/utils/api-proxy.ts` and `ui/tests/unit/api-proxy.spec.ts` with `scaffold update --show <file> > <file>`,
+  then in the route call `proxyToApi(event, …)` (import from `../../utils/api-proxy`) instead of `proxyRequest(event, …)`.
+  An API that redirects to its own internal address was hidden by the old behaviour: make its `Location` a path.
+
 ## 0.5.16 -> 0.5.17
 
 - `package.json` with the `db` module (`api/package.json` in a fullstack app): `"mysql2": "^3.26.1"`, then `npm install` (t4898)
