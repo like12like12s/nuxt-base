@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.16 -> next
+## 0.5.16 -> 0.5.17
 
 - `package.json` with the `db` module (`api/package.json` in a fullstack app): `"mysql2": "^3.26.1"`, then `npm install` (t4898)
   — mysql2 <= 3.24.6 allows SQL injection on a server with the `NO_BACKSLASH_ESCAPES` SQL mode (GHSA-f763-mv98-7rv9).
