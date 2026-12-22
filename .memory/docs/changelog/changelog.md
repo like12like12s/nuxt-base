@@ -5,6 +5,7 @@ description: Change history of nuxt-base (newest first)
 # nuxt-base — Changelog
 
 ### t4970 — kit db: `?ssl=true` checks that the MySQL certificate was issued for the host
+- Released in **v0.5.19**: gate:full + gate:kit (real MySQL) green on a clean checkout.
 - mysql2 skips the host-name check unless `ssl.verifyIdentity` is set, and the kit passed `ssl: {}`: any certificate from a trusted CA was accepted for any host, and the login followed. `kit/runtime/db/mysql.ts` now sets it (pool + KILL side connection share the setting).
 - IP hosts: mysql2 3.27 passes node no name for them, so node checks the certificate against `localhost` (a valid IP certificate is refused, a `localhost` one accepted). `parseDatabaseUrl` refuses `?ssl=true` with an IP address and says why. Private CA: `NODE_EXTRA_CA_CERTS`, unchanged (now in the db usage doc).
 - `?ssl=false&ssl=true` is refused too: the first value won, which silently meant no TLS (blind review).

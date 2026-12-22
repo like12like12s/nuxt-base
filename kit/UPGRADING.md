@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.18 -> next
+## 0.5.18 -> 0.5.19
 
 - `DATABASE_URL` with `?ssl=true` (t4970) — the locked `db/mysql.ts` now also checks that the server certificate was issued
   for the host in the URL; before, any certificate from a trusted CA was accepted. A URL whose host is an IP address or
