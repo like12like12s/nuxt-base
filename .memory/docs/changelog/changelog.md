@@ -4,6 +4,15 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5088 — `packages/web-shared`: browser code shared by Nuxt and plain Vite apps (batch 1)
+- New package `@like12like12s/web-shared` 0.1.0, moved from agent-remote `web/src/lib` with its unit specs: keyboardInset, safeArea, zoomLock, standalone, composer rules, useComposer (autosize, keys), drafts, draftSync, attachments (paste rules, downscale), storage. Only peer: `vue`.
+- What the modules put on the page (CSS variables, classes, events, storage key) follows a `prefix` option, default `app`; agent-remote passes `ar`, so its CSS did not change.
+- Own git tag `web-shared-vX.Y.Z` whose tree is the package root with a built `dist/` (`npm run release:web-shared`): npm cannot install a subfolder of a tag tarball, the whole layer would pull nuxt into a Vite app through its peers, and plain Node (a Playwright spec importing a constant) refuses `.ts` under node_modules.
+- The layer auto-imports the entry points from the same source (`app/composables/webShared.ts`); helpers with everyday names stay out of the auto-import namespace.
+- Tests: `packages/web-shared/tests` in `gate` (incl. `prefix.spec.ts`: nothing leaks out under the default prefix), playground `/composer` + `tests/e2e/web-shared.spec.ts` on the built app. The public-repo guard now also covers `packages/`; layer-paths counts the package source as a layer file.
+- Parity: agent-remote's own unit specs passed unmodified on the package (2457/2457) before the moved ones were trimmed there.
+- Not moved: composer insert, drop zones, the attachment tray and upload (wired to that app's API and texts).
+
 ### t4970 — kit db: `?ssl=true` checks that the MySQL certificate was issued for the host
 - Released in **v0.5.19**: gate:full + gate:kit (real MySQL) green on a clean checkout.
 - mysql2 skips the host-name check unless `ssl.verifyIdentity` is set, and the kit passed `ssl: {}`: any certificate from a trusted CA was accepted for any host, and the login followed. `kit/runtime/db/mysql.ts` now sets it (pool + KILL side connection share the setting).

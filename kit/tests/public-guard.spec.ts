@@ -79,11 +79,12 @@ describe('public-repo guard', () => {
 
   // L15: the repo is public as a whole — its own docs (README, the tracked .memory/ changelog and guides) and its CI
   // workflow are held to the same rules as kit/.
-  it('nothing else this repo publishes does either: README.md, tracked .memory/ and .github/', () => {
+  it('nothing else this repo publishes does either: README.md, tracked .memory/, .github/ and packages/', () => {
     const repo = join(KIT_ROOT, '..')
-    const tracked = spawnSync('git', ['-C', repo, 'ls-files', '-z', 'README.md', '.memory', '.github'], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean)
+    const tracked = spawnSync('git', ['-C', repo, 'ls-files', '-z', 'README.md', '.memory', '.github', 'packages'], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean)
     expect(tracked).toContain('README.md')
     expect(tracked.some((file) => file.startsWith('.memory/docs/changelog/'))).toBe(true)
+    expect(tracked).toContain('packages/web-shared/package.json')
     const found: string[] = []
     for (const file of tracked) {
       if (!existsSync(join(repo, file))) continue // deleted in the working tree

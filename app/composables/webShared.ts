@@ -1,0 +1,11 @@
+// Auto-imports of packages/web-shared for apps on the layer (same source a Vite app installs as its own package).
+// Only the entry points: helpers with everyday names (boxHeight, isImageFile, lsGet, …) stay out of every app's
+// auto-import namespace — import those from the package when needed.
+export { installKeyboardInset, foldKeyboard } from '../../packages/web-shared/src/keyboardInset'
+export { startLiveSafeArea, pokeSafeArea } from '../../packages/web-shared/src/safeArea'
+export { installZoomLock } from '../../packages/web-shared/src/zoomLock'
+export { isIosStandalone, readStandaloneEnv } from '../../packages/web-shared/src/standalone'
+export { composerKeys, fitComposerBox, useComposerBox } from '../../packages/web-shared/src/useComposer'
+export { createDrafts } from '../../packages/web-shared/src/drafts'
+export { createDraftUploader, shouldApplyRemoteDraft } from '../../packages/web-shared/src/draftSync'
+export { clipboardFilesToAttach, downscale as downscaleImage } from '../../packages/web-shared/src/attachments'
