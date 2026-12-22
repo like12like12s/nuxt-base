@@ -141,7 +141,7 @@ describe('DATABASE_URL', () => {
     // TLS is opt-in through the URL, and nothing else may ride along (a typo must not quietly mean "no TLS")
     for (const on of ['true', '1', 'required']) expect(parseDatabaseUrl(`${mysqlUrl}?ssl=${on}`)).toMatchObject({ dialect: 'mysql', database: 'shop_db', ssl: true })
     for (const off of ['false', '0']) expect(parseDatabaseUrl(`${mysqlUrl}?ssl=${off}`)).not.toHaveProperty('ssl')
-    for (const bad of ['?ssl=yes', '?sslmode=require', '?ssl=true&x=1', '?tls=true']) {
+    for (const bad of ['?ssl=yes', '?sslmode=require', '?ssl=true&x=1', '?ssl=false&ssl=true', '?tls=true']) {
       expect(() => parseDatabaseUrl(mysqlUrl + bad), bad).toThrow('the only option a mysql:// URL takes is ?ssl=true')
       try { parseDatabaseUrl(mysqlUrl + bad) } catch (e) { expect((e as Error).message).not.toContain('p@ss') }
     }

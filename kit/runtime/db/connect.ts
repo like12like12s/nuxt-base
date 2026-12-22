@@ -36,10 +36,10 @@ export function parseDatabaseUrl(url: string): DatabaseTarget {
     const database = decodeURIComponent(parsed.pathname.replace(/^\//, ''))
     if (!parsed.hostname || !database) throw new Error('DATABASE_URL: mysql needs a host and a database name (mysql://<user>:<password>@<host>:3306/<database>)')
     // TLS is asked for in the URL: `?ssl=true` (or 1 / required). Anything else after `?` is refused — a typo must not
-    // silently mean "no TLS".
+    // silently mean "no TLS", and neither may `?ssl=false&ssl=true`.
     const params = [...parsed.searchParams.keys()]
     const tls = parsed.searchParams.get('ssl')
-    if (params.some((key) => key !== 'ssl') || (tls !== null && !['true', '1', 'required', 'false', '0'].includes(tls))) {
+    if (params.length > 1 || params.some((key) => key !== 'ssl') || (tls !== null && !['true', '1', 'required', 'false', '0'].includes(tls))) {
       throw new Error('DATABASE_URL: the only option a mysql:// URL takes is ?ssl=true')
     }
     const ssl = tls !== null && ['true', '1', 'required'].includes(tls)
