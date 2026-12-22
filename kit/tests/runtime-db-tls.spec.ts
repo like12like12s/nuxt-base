@@ -102,7 +102,7 @@ describe('DATABASE_URL ?ssl=true: which server gets the credentials', () => {
 
   // The driver would compare the certificate with `localhost` instead of the address: refused up front.
   it('an IP address: refused with the reason, before any connection; fine without TLS', () => {
-    for (const host of ['127.0.0.1', '10.0.0.5', '[::1]']) {
+    for (const host of ['127.0.0.1', '192.0.2.5', '[::1]']) {
       expect(() => parseDatabaseUrl(`mysql://${host}:3306/app?ssl=true`), host).toThrow('?ssl=true needs the host name')
       expect(parseDatabaseUrl(`mysql://${host}:3306/app`), host).not.toHaveProperty('ssl')
     }
