@@ -1,6 +1,7 @@
 // @vitest-environment node
 // The locked data layer (kit/runtime/db/**) at the source. Everything dialect-dependent runs on SQLite always and on
 // MySQL when TEST_MYSQL_URL points at a server where `test_*` schemas may be created (the kit gate provides one).
+import { randomBytes } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -792,10 +793,38 @@ describe.skipIf(!MYSQL)('MySQL: timeouts and dropped connections', () => {
   const admin = async (statement: string) => {
     const { createConnection } = await import('mysql2/promise')
     const url = new URL(mysqlTestUrl()!)
-    const connection = await createConnection({ host: url.hostname, port: Number(url.port || 3306), user: decodeURIComponent(url.username), password: decodeURIComponent(url.password) })
+    const connection = await createConnection({ host: url.hostname, port: Number(url.port || 3306), user: decodeURIComponent(url.username), password: decodeURIComponent(url.password), allowPublicKeyRetrieval: true })
     try { await connection.query(statement) } finally { await connection.end() }
   }
   const connectionId = async (db: Kysely<Schema>) => Number((await sql<{ id: number }>`select connection_id() as id`.execute(db)).rows[0]!.id)
+
+  // GHSA-f763-mv98-7rv9: Kysely's values are escaped on the client; with `\'` escaping this mode lets the quote end the literal.
+  it('a value cannot leave its string literal when the server runs with NO_BACKSLASH_ESCAPES', async () => {
+    const { db } = await testDb({ dialect: 'mysql', migrations, options: { poolMax: 1 } }) // one connection: the mode is per session
+    await sql`set session sql_mode = 'NO_BACKSLASH_ESCAPES'`.execute(db)
+    const attack = "x\\' or 1 = 1 -- "
+    await db.insertInto('things').values({ ...created(), name: 'bystander', count: 0 }).execute()
+    const named = (name: string) => db.selectFrom('things').select('name').where('name', '=', name).execute()
+    expect(await named(attack)).toEqual([])
+    await db.insertInto('things').values({ ...created(), name: "it's a \\ value", count: 0 }).execute()
+    expect(await named("it's a \\ value")).toEqual([{ name: "it's a \\ value" }])
+  })
+
+  // A user the server has not seen since its start gets the full caching_sha2_password exchange, which needs the
+  // server's RSA key on a connection without TLS. A new user is always in that state; root is not once a test has run.
+  it('logs in without TLS as a user that is not in the server\'s auth cache (every user, after a server restart)', async () => {
+    const user = `test_cold_${randomBytes(6).toString('hex')}`
+    const password = randomBytes(16).toString('hex')
+    await admin(`CREATE USER '${user}'@'%' IDENTIFIED WITH caching_sha2_password BY '${password}'`)
+    try {
+      const url = new URL(mysqlTestUrl()!)
+      Object.assign(url, { username: user, password, pathname: '/information_schema' })
+      const database = openDatabase({ url: url.toString(), retries: 0 })
+      try { await database.ping() } finally { await database.close() }
+    } finally {
+      await admin(`DROP USER '${user}'@'%'`)
+    }
+  })
 
   it('recovers after the server drops the connection: reads and writes work again on a new one', async () => {
     const database = await testDb({ dialect: 'mysql', migrations, options: { poolMax: 1, retries: 2, backoffMs: 20 } })

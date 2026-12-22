@@ -56,6 +56,7 @@ async function mysqlAdmin(serverUrl: string, action: 'create' | 'drop', schema: 
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     connectTimeout: 5000,
+    allowPublicKeyRetrieval: true, // a throwaway test server without TLS; see runtime/db/mysql.ts
   })
   try {
     if (action === 'create') await connection.query('CREATE DATABASE ?? CHARACTER SET utf8mb4', [schema])

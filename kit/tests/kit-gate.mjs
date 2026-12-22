@@ -137,15 +137,16 @@ async function provideMysql() {
   const port = spawnSync('docker', ['port', cid, '3306/tcp'], { encoding: 'utf8' }).stdout.trim().split('\n')[0].split(':').pop()
   const url = `mysql://root:${password}@127.0.0.1:${port}`
   const { createConnection } = await import('mysql2/promise')
+  let last = ''
   for (const end = Date.now() + 120_000; Date.now() < end; ) {
     try {
-      const c = await createConnection({ host: '127.0.0.1', port: Number(port), user: 'root', password, connectTimeout: 2000 })
+      const c = await createConnection({ host: '127.0.0.1', port: Number(port), user: 'root', password, connectTimeout: 2000, allowPublicKeyRetrieval: true })
       await c.query('select 1')
       await c.end()
       return url
-    } catch { await new Promise((r) => setTimeout(r, 1000)) }
+    } catch (e) { last = e.message; await new Promise((r) => setTimeout(r, 1000)) }
   }
-  console.log('NOTICE the mysql container did not become ready in 120 s')
+  console.log(`NOTICE the mysql container did not become ready in 120 s (${last})`)
   return null
 }
 
@@ -153,7 +154,7 @@ async function provideMysql() {
 async function mysqlAdmin(serverUrl, statements) {
   const { createConnection } = await import('mysql2/promise')
   const u = new URL(serverUrl)
-  const c = await createConnection({ host: u.hostname, port: Number(u.port || 3306), user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), connectTimeout: 5000 })
+  const c = await createConnection({ host: u.hostname, port: Number(u.port || 3306), user: decodeURIComponent(u.username), password: decodeURIComponent(u.password), connectTimeout: 5000, allowPublicKeyRetrieval: true })
   try { for (const statement of statements) await c.query(statement) } finally { await c.end() }
 }
 

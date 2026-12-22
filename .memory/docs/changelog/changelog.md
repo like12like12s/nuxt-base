@@ -4,6 +4,13 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t4898 — mysql2 past GHSA-f763-mv98-7rv9 (SQL injection under NO_BACKSLASH_ESCAPES), non-TLS login kept working
+- Released in **v0.5.17**.
+- mysql2 `^3.24.6` -> `^3.26.1` in the repo (lock 3.27.0) and in the kit's `db` module.
+- A bare bump breaks logins: mysql2 >= 3.26 refuses to fetch the server's RSA key without TLS, which caching_sha2_password needs for every user missing from the server's auth cache (= after a MySQL restart). The old range already let fresh scaffolds resolve 3.27.0 into that. `kit/runtime/db/mysql.ts` (pool + KILL side connection), `testing/test-db.ts` and the kit gate now pass `allowPublicKeyRetrieval` when there is no TLS — same behaviour and same MITM exposure as before; `?ssl=true` avoids it.
+- Tests (real MySQL 8.4): an injection value under NO_BACKSLASH_ESCAPES (red on 3.24.6), login of a user the server never saw (red on 3.27 with the old runtime). The kit gate prints why its MySQL container was not ready.
+- Sweep: these four files are the only mysql2 connections in the repo. Consumers kit-ref, remind, reminders-ui run SQLite; UPGRADING has the by-hand step.
+
 ### t4813 — release v0.5.16 (kit writeAudit fix + kit-gate browser install + nuxt layer peer)
 - Released in **v0.5.16**: gate 726 pass, test:smoke 6/6, test:layer-app PASS.
 - Why: pulse kit-drift flagged remind + kit-ref with a modified locked `api/src/kit/db/repo.ts` under kit 0.5.15 — both carry the t4528 `writeAudit<DB>` fix (identical to kit HEAD 81caef2) that was never tagged. Without a release, `scaffold update` would put the old file back and break `tsc` under kysely 0.29.10.

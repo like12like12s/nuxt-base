@@ -18,6 +18,15 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.16 -> next
+
+- `package.json` with the `db` module (`api/package.json` in a fullstack app): `"mysql2": "^3.26.1"`, then `npm install` (t4898)
+  — mysql2 <= 3.24.6 allows SQL injection on a server with the `NO_BACKSLASH_ESCAPES` SQL mode (GHSA-f763-mv98-7rv9).
+  The locked `db/mysql.ts` and `testing/test-db.ts` of this version need >= 3.26 (`tsc` fails in `test-db.ts` on an older
+  one). mysql2 >= 3.26 with an OLDER kit version and a mysql:// DATABASE_URL without `?ssl=true`: logins fail with
+  PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED after a MySQL restart — an app that cannot take this kit version yet pins `~3.25.0`
+  (patched, no such check). Without TLS the server's key is not verified: use `?ssl=true` off a trusted network.
+
 ## 0.5.14 -> 0.5.15
 
 - `nuxt.config.ts` + `package.json` of the UI (t3800) — extend the INSTALLED layer instead of `github:`: c12 deletes and

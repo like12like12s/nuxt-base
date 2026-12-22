@@ -3,7 +3,8 @@
 //
 // One way to open the database. DATABASE_URL selects the dialect at run time:
 //   sqlite:./data/app.db · sqlite:/abs/path/app.db · sqlite::memory:
-//   mysql://<user>:<password>@<host>:3306/<database>          add ?ssl=true for TLS (the server certificate is verified)
+//   mysql://<user>:<password>@<host>:3306/<database>          add ?ssl=true for TLS (the server certificate is verified);
+//                                                             without it the password is only safe on a trusted network
 // No error raised here ever contains the URL — it may hold a password.
 import { Kysely, sql, type Dialect } from 'kysely'
 import { mysqlDialect } from './mysql.js'

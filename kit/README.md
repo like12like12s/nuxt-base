@@ -526,7 +526,7 @@ dispatch, the locked runtime at the source — `runtime-api` (trace id, error sh
 `runtime-testing` — and the **public-repo guard**, which fails when any file under `kit/` contains a private or
 tailnet IPv4 address, a `.int.` hostname, an internal host alias or anything shaped like a token. The data-layer
 tests run on SQLite; with `TEST_MYSQL_URL=mysql://<user>:<password>@<host>:3306` (a user that may create and drop
-`test_*` schemas) they also run on MySQL, and say `SKIPPED` loudly when it is not set.
+`test_*` schemas, and `test_*` users for the login test) they also run on MySQL, and say `SKIPPED` loudly when it is not set.
 
 The kit gate additionally proves, per combo: the first commit of the fresh project passes `gitleaks protect --staged`
 and `gitleaks detect` with the default config, and the machine's own pre-commit hook when it has one (`NOTICE …
