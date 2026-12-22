@@ -3,9 +3,12 @@
 //
 // One way to open the database. DATABASE_URL selects the dialect at run time:
 //   sqlite:./data/app.db · sqlite:/abs/path/app.db · sqlite::memory:
-//   mysql://<user>:<password>@<host>:3306/<database>          add ?ssl=true for TLS (the server certificate is verified);
+//   mysql://<user>:<password>@<host>:3306/<database>          add ?ssl=true for TLS: the certificate must come from a CA
+//                                                             node trusts (a private one: NODE_EXTRA_CA_CERTS) and be
+//                                                             issued for <host>, which must be a name, not an IP;
 //                                                             without it the password is only safe on a trusted network
 // No error raised here ever contains the URL — it may hold a password.
+import { isIP } from 'node:net'
 import { Kysely, sql, type Dialect } from 'kysely'
 import { mysqlDialect } from './mysql.js'
 import { rememberResilience, resilient, type ResilienceOptions } from './resilient.js'
@@ -39,6 +42,11 @@ export function parseDatabaseUrl(url: string): DatabaseTarget {
     if (params.some((key) => key !== 'ssl') || (tls !== null && !['true', '1', 'required', 'false', '0'].includes(tls))) {
       throw new Error('DATABASE_URL: the only option a mysql:// URL takes is ?ssl=true')
     }
+    const ssl = tls !== null && ['true', '1', 'required'].includes(tls)
+    // mysql2 cannot check a certificate against an IP address (it checks for `localhost` instead).
+    if (ssl && isIP(parsed.hostname.replace(/^\[|\]$/g, ''))) {
+      throw new Error('DATABASE_URL: ?ssl=true needs the host name the server certificate was issued for, not an IP address')
+    }
     // Not a Sequelize config (the rule below matches the shape): this is the parsed DATABASE_URL, and TLS is the `ssl` flag.
     // nosemgrep: javascript.sequelize.security.audit.sequelize-enforce-tls.sequelize-enforce-tls
     return {
@@ -48,7 +56,7 @@ export function parseDatabaseUrl(url: string): DatabaseTarget {
       user: decodeURIComponent(parsed.username),
       password: decodeURIComponent(parsed.password),
       database,
-      ...(tls !== null && ['true', '1', 'required'].includes(tls) ? { ssl: true as const } : {}),
+      ...(ssl ? { ssl: true as const } : {}),
     }
   }
   throw new Error('DATABASE_URL: unsupported scheme — use sqlite: or mysql://')

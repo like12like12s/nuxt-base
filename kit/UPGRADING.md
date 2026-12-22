@@ -18,6 +18,13 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.18 -> next
+
+- `DATABASE_URL` with `?ssl=true` (t4970) — the locked `db/mysql.ts` now also checks that the server certificate was issued
+  for the host in the URL; before, any certificate from a trusted CA was accepted. A URL whose host is an IP address or
+  another alias of the server stops connecting (`HANDSHAKE_SSL_ERROR`, or a `DATABASE_URL:` error at start for an IP): use the
+  name on the certificate. Private CA: `NODE_EXTRA_CA_CERTS`, as before. Without `?ssl=true` nothing changes.
+
 ## 0.5.17 -> 0.5.18
 
 - `ui/server/routes/api/[...path].ts` of a `fullstack` app (t4868) — an API redirect (OAuth consent, a signed download URL)

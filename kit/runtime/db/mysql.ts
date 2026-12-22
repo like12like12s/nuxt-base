@@ -16,7 +16,7 @@ export interface MysqlOptions {
   user: string
   password: string
   database: string
-  /** TLS to the server, certificate verified (DATABASE_URL `?ssl=true`). */
+  /** TLS to the server, certificate verified for `host` (DATABASE_URL `?ssl=true`). `host` must be a name, not an IP. */
   ssl?: boolean
   /** TCP connect + handshake, and waiting for a free pooled connection. */
   connectTimeoutMs: number
@@ -97,11 +97,13 @@ export function wrapPool(pool: Pool, options: Pick<MysqlOptions, 'connectTimeout
 }
 
 export function mysqlDialect(options: MysqlOptions) {
-  // `{}` = TLS with node's defaults: the server certificate must verify against the system CAs.
+  // TLS with node's defaults (the certificate must verify against node's CAs) plus verifyIdentity: without it mysql2
+  // accepts a trusted CA's certificate for ANY host. It compares with `localhost` when the host is an IP address, so
+  // parseDatabaseUrl refuses that combination.
   // Without TLS the driver must be allowed to ask the server for its RSA key: caching_sha2_password (MySQL 8 default)
   // needs it for every user missing from the server's auth cache, so logins would start failing after a server restart.
   // That key cannot be verified (someone on the network path could swap it and read the password): `?ssl=true` avoids it.
-  const channel = options.ssl ? { ssl: {} } : { allowPublicKeyRetrieval: true }
+  const channel = options.ssl ? { ssl: { verifyIdentity: true } } : { allowPublicKeyRetrieval: true }
   const pool = createPool({
     ...channel,
     host: options.host,

@@ -10,6 +10,8 @@ npm run db:check                # exit 0 only when database == code (what /healt
 
 - `DATABASE_URL` picks the engine at run time: `sqlite:./data/{{kit.name}}.db` or `mysql://<user>:<password>@<host>:3306/<database>`.
   The code, the migrations and the tests are the same for both.
+- MySQL over TLS: add `?ssl=true`. The certificate must be issued for `<host>` (a name, not an IP address) by a CA node
+  trusts; for a private CA set `NODE_EXTRA_CA_CERTS=<ca.pem>` in the process environment (node reads it at start).
 - Migrations live in `src/db/migrations/` (Kysely schema builder, every one with `down()`), listed in `index.ts`.
   Never edit one that has shipped. Types of the tables: `src/db/schema.ts`. Column rules (ids, ISO timestamps, JSON as
   text): header of `src/kit/db/schema.ts`.
