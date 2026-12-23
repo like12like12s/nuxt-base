@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.20 -> next
+## 0.5.20 -> 0.5.21
 
 - `nuxt.config.ts` of a UI app (t5159) — the layer now sets `nitro.compressPublicAssets` (gzip + brotli), so the node server
   sends compressed JS/CSS: remove the app's own line if it has one. A deploy script that edits files in `.output/public`

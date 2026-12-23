@@ -5,6 +5,7 @@ description: Change history of nuxt-base (newest first)
 # nuxt-base — Changelog
 
 ### t5159 — the layer ships compressed JS/CSS (`nitro.compressPublicAssets`, gzip + brotli)
+- Released in **v0.5.21**.
 - Nitro's node server sends `/_nuxt/*` raw unless the build made `.br`/`.gz` copies; only lens had set it, so other apps sent about 3x the bytes. Playground entry chunk: 199 KB -> 65 KB br / 73 KB gzip.
 - Test: `layer.spec.ts` (@smoke) asks the built server for every shell asset with br and with gzip: encoding, Vary, smaller, same content once decompressed (red without the setting).
 - Checked on a scratch build of mymeals (`@vite-pwa/nuxt` writes `sw.js` after nitro compressed): no copy is stale, `sw.js` simply has none.
