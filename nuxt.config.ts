@@ -17,6 +17,9 @@ export default defineNuxtConfig({
   // Client-only generate: skip the duplicate `/` prerender (torn index.html) + fail on broken HTML (t1855).
   modules: [join(currentDir, 'modules/spa-generate.ts')],
   css: [join(currentDir, 'app/assets/css/base.css')],
+  // `import { … } from '@like12like12s/web-shared[/module]'` in an app = the source the auto-imports use. Installing that
+  // package next to the layer would load a second copy with its own state.
+  alias: { '@like12like12s/web-shared': join(currentDir, 'packages/web-shared/src') },
 
   app: {
     head: {

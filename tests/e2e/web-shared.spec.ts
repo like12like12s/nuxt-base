@@ -5,6 +5,7 @@ test('shared composer: grows with its text, Enter sends, the draft survives a re
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/composer')
+  await expect(page.getByTestId('composer-device'), 'imported by the package name').toHaveText(/\w/)
   const box = page.getByTestId('composer-box')
   const height = () => box.evaluate((el) => (el as HTMLElement).offsetHeight)
   const one = await height()

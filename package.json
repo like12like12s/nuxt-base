@@ -10,7 +10,7 @@
     "dev": "nuxt dev playground --port 3517",
     "build": "nuxt build playground",
     "prepare": "nuxt prepare playground",
-    "typecheck": "nuxt typecheck playground && tsc -p packages/web-shared/tsconfig.json --noEmit",
+    "typecheck": "nuxt typecheck playground && tsc -p packages/web-shared/tests/tsconfig.json",
     "test:unit": "vitest run",
     "test:e2e": "npm run build && playwright test",
     "test:smoke": "npm run build && playwright test --grep @smoke",

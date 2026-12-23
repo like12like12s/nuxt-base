@@ -13,7 +13,8 @@ import { installKeyboardInset } from '@like12like12s/web-shared/keyboardInset'  
 import { composerKeys, createDrafts } from '@like12like12s/web-shared'           // or the index
 ```
 A Nuxt app on the nuxt-base layer installs nothing: the entry points are auto-imported
-(`app/composables/webShared.ts`; `downscale` is called `downscaleImage` there).
+(`app/composables/webShared.ts`; `downscale` is called `downscaleImage` there) and the rest is imported by the package name,
+which the layer aliases to the same source. Do not install the tarball there: a second copy has its own state.
 
 ## Names on the page: `prefix`
 
@@ -34,7 +35,7 @@ function that takes it.
   ```css
   html:not(.app-zoomed) :not([data-zoom-free], [data-zoom-free] *) { touch-action: pan-x pan-y; }
   ```
-- **standalone** — `devClass(readStandaloneEnv())`, `isIosStandalone()`: which OS, installed or in a tab.
+- **standalone** — `devClass(readStandaloneEnv())`, `isIosStandalone(readStandaloneEnv())`: which OS, installed or in a tab.
 - **composer** — pure rules: `enterAction` (Enter sends on a fine pointer, newline on touch, never on an IME's commit
   key), `boxHeight`.
 - **useComposer** — `useComposerBox(() => el, () => text)` grows a textarea between its CSS `min-height` and `max-height`;
@@ -49,5 +50,5 @@ function that takes it.
 
 ## Change and release
 
-Source `src/`, specs `tests/` (run by the repo's `npm run gate`). Bump `version` here, commit, then
+Source `src/`, specs `tests/` (run by the repo's `npm run gate`). Bump `version` here, commit, push, then
 `npm run release:web-shared` and `git push origin web-shared-v<version>`; bump the URL in each consumer.

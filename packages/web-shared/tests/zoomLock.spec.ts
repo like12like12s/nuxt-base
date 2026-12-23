@@ -161,8 +161,8 @@ describe('installZoomLock', () => {
     touch('touchend', 0)
     const gone = remove.mock.calls.filter((c) => c[0] === 'touchmove')
     expect(gone).toHaveLength(1)
-    expect(gone[0][1]).toBe(call[1]) // the same function, capture
-    expect(gone[0][2]).toBe(true)
+    expect(gone[0]![1]).toBe(call[1]) // the same function, capture
+    expect(gone[0]![2]).toBe(true)
     add.mockRestore()
     remove.mockRestore()
   })

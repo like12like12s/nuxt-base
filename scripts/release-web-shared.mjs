@@ -6,6 +6,8 @@
 // README.md and the built dist/ (JS + .d.ts: plain Node — a Playwright spec importing a constant — refuses .ts files
 // under node_modules). That commit has no parent and is on no branch; the layer's own vX.Y.Z tags are untouched.
 //
+// The package's specs run first; HEAD must be on origin (the tag message names it).
+//
 //   node scripts/release-web-shared.mjs [--dry-run]     then: git push origin web-shared-v<version>
 //
 // Exit: 0 tagged (or dry run ok), 1 refused / build failed.
@@ -34,9 +36,12 @@ try {
     // a consumer's lockfile pins the tarball's hash: a tag is never moved
     if (run('git', ['tag', '--list', tag]) || run('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`]))
       throw new Error(`${tag} exists — bump the version in ${PKG}/package.json`)
+    if (!run('git', ['branch', '--remotes', '--contains', 'HEAD'])) throw new Error('HEAD is not on origin — push it first')
   }
+  const bin = (name) => join(REPO, 'node_modules/.bin', name)
+  run(bin('vitest'), ['run', PKG])
   const root = join(tmp, 'root')
-  run('npx', ['tsc', '-p', `${PKG}/tsconfig.json`, '--outDir', join(root, 'dist')])
+  run(bin('tsc'), ['-p', `${PKG}/tsconfig.json`, '--outDir', join(root, 'dist')])
   for (const f of ['package.json', 'README.md']) cpSync(join(REPO, PKG, f), join(root, f))
   // plumbing with an index of its own: the checkout and its index are never touched
   const env = { GIT_INDEX_FILE: join(tmp, 'index') }

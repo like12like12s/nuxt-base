@@ -1,6 +1,6 @@
 // Auto-imports of packages/web-shared for apps on the layer (same source a Vite app installs as its own package).
 // Only the entry points: helpers with everyday names (boxHeight, isImageFile, lsGet, …) stay out of every app's
-// auto-import namespace — import those from the package when needed.
+// auto-import namespace — `import { … } from '@like12like12s/web-shared'` works in every layer app (alias in nuxt.config.ts).
 export { installKeyboardInset, foldKeyboard } from '../../packages/web-shared/src/keyboardInset'
 export { startLiveSafeArea, pokeSafeArea } from '../../packages/web-shared/src/safeArea'
 export { installZoomLock } from '../../packages/web-shared/src/zoomLock'

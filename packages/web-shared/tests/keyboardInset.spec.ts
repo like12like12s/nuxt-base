@@ -114,7 +114,7 @@ describe('installKeyboardInset memory', () => {
     expect(f.kb()).toBe('397px')
     expect(f.pinH()).toBe('541px')
     // focus moves to the other field: still lifted
-    document.querySelectorAll('textarea')[1].focus()
+    document.querySelectorAll('textarea')[1]!.focus()
     f.set({})
     expect(f.kb()).toBe('397px')
     // blur with the broken reading: nothing lifted
@@ -162,8 +162,7 @@ describe('installKeyboardInset memory', () => {
 })
 
 // real readings (installed iPad app):
-// kb_env "1408x-32@1+0" ih 938 kb 422 src est, and device_env rows with the SAME
-// reading and no field focused — the bogus reading is not a keyboard signal. The
+// "1408x-32@1+0" ih 938 kb 422 (estimated), and the SAME reading with no field focused — the bogus reading is not a keyboard signal. The
 // hide-keyboard key leaves the caret in the field (no focusout), so the estimate
 // stayed after the keyboard was gone.
 describe('ending a fallback inset without a focusout', () => {
@@ -326,7 +325,7 @@ describe('ending a fallback inset without a focusout', () => {
     f.set({})
     f.set({ vvH: 938 })
     expect(episodes.map((e) => e.end)).toEqual(['blur', 'vv'])
-    expect(episodes[1].vv_ev).toBeGreaterThan(0)
+    expect(episodes[1]!.vv_ev).toBeGreaterThan(0)
     off()
   })
 })
@@ -351,7 +350,7 @@ describe('fallback episode telemetry', () => {
     f.set({}) // back, still a guess: a new episode
     off()
     expect(eps.map((e) => e.end)).toEqual(['hidden', 'hidden'])
-    expect(Object.keys(eps[0]).sort()).toEqual(['end', 'k1_code', 'kb', 'keys', 'ms', 'src', 'vv_ev', 'win_ev'])
+    expect(Object.keys(eps[0]!).sort()).toEqual(['end', 'k1_code', 'kb', 'keys', 'ms', 'src', 'vv_ev', 'win_ev'])
   })
   it('KEEP_FOCUS is a valid selector list', () => {
     expect(() => document.querySelector(KEEP_FOCUS)).not.toThrow()

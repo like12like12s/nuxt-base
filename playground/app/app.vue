@@ -7,5 +7,6 @@
 
 <script setup lang="ts">
 useSiteHead()
+onMounted(() => startLiveSafeArea()) // once per page load: it has no stop
 const toast = useToast()
 </script>

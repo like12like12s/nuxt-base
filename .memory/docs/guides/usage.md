@@ -52,11 +52,11 @@ Then bump the tag in consumers (list in [context](../context/context.md)).
 
 ### packages/web-shared (own version, own tag)
 ```bash
-# bump "version" in packages/web-shared/package.json, commit, then:
+# bump "version" in packages/web-shared/package.json, commit, push, then:
 npm run release:web-shared && git push origin web-shared-v0.1.0
 ```
-The script builds `dist/` and tags a parentless commit holding only the package; it refuses an existing tag or uncommitted
-changes. Consumers pin `…/nuxt-base/archive/refs/tags/web-shared-v0.1.0.tar.gz`. Layer apps get source changes with the next
+The script builds `dist/` and tags a parentless commit holding only the package; it runs the package's specs and refuses an existing tag, uncommitted
+changes under `packages/web-shared` or a HEAD that is not on origin. Consumers pin `…/nuxt-base/archive/refs/tags/web-shared-v0.1.0.tar.gz`. Layer apps get source changes with the next
 layer release. Modules and names: `packages/web-shared/README.md`.
 
 ## Checks
