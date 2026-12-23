@@ -5,6 +5,7 @@ description: Change history of nuxt-base (newest first)
 # nuxt-base — Changelog
 
 ### t5088 — `packages/web-shared`: browser code shared by Nuxt and plain Vite apps (batch 1)
+- Released as **web-shared-v0.1.0** (package) and in the layer **v0.5.20**.
 - New package `@like12like12s/web-shared` 0.1.0, moved from agent-remote `web/src/lib` with its unit specs: keyboardInset, safeArea, zoomLock, standalone, composer rules, useComposer (autosize, keys), drafts, draftSync, attachments (paste rules, downscale), storage. Only peer: `vue`.
 - What the modules put on the page (CSS variables, classes, events, storage key) follows a `prefix` option, default `app`; agent-remote passes `ar`, so its CSS did not change.
 - Own git tag `web-shared-vX.Y.Z` whose tree is the package root with a built `dist/` (`npm run release:web-shared`): npm cannot install a subfolder of a tag tarball, the whole layer would pull nuxt into a Vite app through its peers, and plain Node (a Playwright spec importing a constant) refuses `.ts` under node_modules.

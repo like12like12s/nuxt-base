@@ -18,6 +18,11 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.19 -> 0.5.20
+
+- Nothing to do by hand. UI apps on the layer get new auto-imports (t5088: `installKeyboardInset`, `startLiveSafeArea`,
+  `installZoomLock`, `useComposerBox`, `composerKeys`, `createDrafts`, …) and the import name `@like12like12s/web-shared`.
+
 ## 0.5.18 -> 0.5.19
 
 - `DATABASE_URL` with `?ssl=true` (t4970) — the locked `db/mysql.ts` now also checks that the server certificate was issued
