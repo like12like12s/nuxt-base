@@ -1,0 +1,19 @@
+{
+  "name": "@like12like12s/web-shared",
+  "version": "0.2.0",
+  "description": "Framework-light browser code shared by our web apps (Vite or Nuxt): mobile keyboard / safe area / zoom lock, chat composer rules, drafts, paste and image downscale.",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./package.json": "./package.json",
+    "./*": { "types": "./dist/*.d.ts", "default": "./dist/*.js" }
+  },
+  "files": ["dist", "README.md"],
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}
