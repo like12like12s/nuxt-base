@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5159 — the layer ships compressed JS/CSS (`nitro.compressPublicAssets`, gzip + brotli)
+- Nitro's node server sends `/_nuxt/*` raw unless the build made `.br`/`.gz` copies; only lens had set it, so other apps sent about 3x the bytes. Playground entry chunk: 199 KB -> 65 KB br / 73 KB gzip.
+- Test: `layer.spec.ts` (@smoke) asks the built server for every shell asset with br and with gzip: encoding, Vary, smaller, same content once decompressed (red without the setting).
+- Checked on a scratch build of mymeals (`@vite-pwa/nuxt` writes `sw.js` after nitro compressed): no copy is stale, `sw.js` simply has none.
+- Static builds (`nuxt generate`, Cloudflare presets) get the extra files too; hosts that compress by themselves ignore them.
+
 ### t5088 — `packages/web-shared`: browser code shared by Nuxt and plain Vite apps (batch 1)
 - Released as **web-shared-v0.1.0** (package) and in the layer **v0.5.20**.
 - New package `@like12like12s/web-shared` 0.1.0, moved from agent-remote `web/src/lib` with its unit specs: keyboardInset, safeArea, zoomLock, standalone, composer rules, useComposer (autosize, keys), drafts, draftSync, attachments (paste rules, downscale), storage. Only peer: `vue`.

@@ -152,3 +152,28 @@ test('auth hook route answers 401 without proxy headers and a user with them', {
   expect(me.status()).toBe(200)
   expect(await me.json()).toEqual({ id: 'not', name: 'not', email: 'n@x', groups: ['admins', 'dev'] })
 })
+
+// gzip as well as br: browsers offer br only over https or on localhost, so a LAN http URL gets gzip
+for (const encoding of ['br', 'gzip']) {
+  test(`the shell's JS and CSS are served compressed with ${encoding} (t5159)`, { tag: ['@smoke'] }, async ({ request }) => {
+    const get = (url: string, enc: string) => request.get(url, { headers: { 'accept-encoding': enc } })
+    const shell = await (await get('/', 'identity')).text()
+    const assets = [...new Set(shell.match(/\/_nuxt\/[\w.-]+\.(?:js|css)/g))]
+    expect(assets.some((a) => a.endsWith('.js'))).toBe(true)
+    let checked = 0
+    for (const url of assets) {
+      const raw = await get(url, 'identity')
+      expect(raw.headers()['content-encoding'], url).toBeUndefined()
+      const plain = await raw.body()
+      if (plain.length < 1024) continue // nitro leaves tiny files alone
+      const res = await get(url, encoding)
+      expect(res.status(), url).toBe(200)
+      expect(res.headers()['content-encoding'], url).toBe(encoding)
+      expect(res.headers()['vary'], url).toContain('Accept-Encoding')
+      expect(Number(res.headers()['content-length']), url).toBeLessThan(plain.length)
+      expect((await res.body()).equals(plain), `${url}: same content once decompressed`).toBe(true)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(0)
+  })
+}

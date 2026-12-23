@@ -18,6 +18,12 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.20 -> next
+
+- `nuxt.config.ts` of a UI app (t5159) — the layer now sets `nitro.compressPublicAssets` (gzip + brotli), so the node server
+  sends compressed JS/CSS: remove the app's own line if it has one. A deploy script that edits files in `.output/public`
+  after the build must do it before, or set `compressPublicAssets: false`: the `.br`/`.gz` copies are made during the build.
+
 ## 0.5.19 -> 0.5.20
 
 - Nothing to do by hand. UI apps on the layer get new auto-imports (t5088: `installKeyboardInset`, `startLiveSafeArea`,
