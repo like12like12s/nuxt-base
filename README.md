@@ -33,7 +33,8 @@ declares `nuxt` as a peer from the next release on, until then reinstall without
 
 - The layer already sets `ssr: false`, the Tailwind Vite plugin, `base.css`, head defaults (lang th, dark class, viewport,
   theme-color, favicon). Do **not** add `@nuxtjs/tailwindcss` or a second `tailwindcss()` plugin.
-- JS/CSS and other text files under `public/` get `.br` + `.gz` copies at build time and the node server sends those (t5159).
+- JS/CSS and other text files of 1 KB or more get `.br` + `.gz` copies at build time and the node server sends those (t5159).
+  Files a module writes later in the build (the PWA module's `sw.js`, `workbox-*.js`) have no copies and are sent raw.
   Opt out with `nitro: { compressPublicAssets: false }`; do not change files in `.output/public` after the build, the copies
   would keep the old content.
 - The repo is public — builds need no token. Keep internal hosts/credentials out of it.

@@ -8,7 +8,7 @@ description: Change history of nuxt-base (newest first)
 - Nitro's node server sends `/_nuxt/*` raw unless the build made `.br`/`.gz` copies; only lens had set it, so other apps sent about 3x the bytes. Playground entry chunk: 199 KB -> 65 KB br / 73 KB gzip.
 - Test: `layer.spec.ts` (@smoke) asks the built server for every shell asset with br and with gzip: encoding, Vary, smaller, same content once decompressed (red without the setting).
 - Checked on a scratch build of mymeals (`@vite-pwa/nuxt` writes `sw.js` after nitro compressed): no copy is stale, `sw.js` simply has none.
-- Static builds (`nuxt generate`, Cloudflare presets) get the extra files too; hosts that compress by themselves ignore them.
+- Static builds (`nuxt generate`, Cloudflare presets) upload the copies too (up to 3x the text files, counted in the host's file limit) although the host compresses by itself; opt out with `false` if that matters.
 
 ### t5088 — `packages/web-shared`: browser code shared by Nuxt and plain Vite apps (batch 1)
 - Released as **web-shared-v0.1.0** (package) and in the layer **v0.5.20**.

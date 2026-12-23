@@ -40,7 +40,7 @@ export default defineNuxtConfig({
   },
 
   // Nitro's node server sends public files as they are on disk: without .br/.gz copies made at build time every phone
-  // downloads the raw JS/CSS (t5159). Static hosts ignore the copies; an app opts out with `compressPublicAssets: false`.
+  // downloads the raw JS/CSS (t5159). Static hosts get the copies as unused extra files; an app opts out with `compressPublicAssets: false`.
   nitro: { compressPublicAssets: { gzip: true, brotli: true } },
 
   typescript: { strict: true },
