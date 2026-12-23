@@ -1,5 +1,14 @@
 // Composer box rules — pure, no DOM (the DOM side is useComposer).
 
+/** Two unsent texts in one box, in the order they were written: a blank one adds nothing,
+ *  and one the box already holds is not doubled. */
+export function joinDrafts(first: string, second: string): string {
+  if (!first.trim()) return second
+  if (!second.trim()) return first
+  if (second.trim() === first.trim()) return second
+  return `${first.replace(/\s+$/, '')}\n${second}`
+}
+
 /** How long after a composition ended an Enter still counts as the IME's commit key (see enterAction). */
 export const IME_TAIL_MS = 100
 

@@ -4,6 +4,13 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5088 — web-shared 0.2.0: drafts between windows, a send that overtakes an upload, `joinDrafts`
+- Brought over from agent-remote (t4938, t4974, t4976, t5081), where the moved modules had changed since 0.1.0.
+- `draftSync`: `openDraftWindows(onMsg, { prefix })` lets the windows and tabs of one browser tell each other about a draft (channel `<prefix>-draft`); the uploader empties a sent text that a late upload left on the server, and reports `settled` / `stored`; new `edits()` and `superseded()`.
+- **Breaking**: `createDraftUploader` needs `get` next to `put` (reads the server's copy, so another device's newer text is never emptied).
+- `composer`: `joinDrafts(first, second)`.
+- Specs for each in `packages/web-shared/tests`.
+
 ### t5159 — the layer ships compressed JS/CSS (`nitro.compressPublicAssets`, gzip + brotli)
 - Released in **v0.5.21**.
 - Nitro's node server sends `/_nuxt/*` raw unless the build made `.br`/`.gz` copies; only lens had set it, so other apps sent about 3x the bytes. Playground entry chunk: 199 KB -> 65 KB br / 73 KB gzip.

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { IME_TAIL_MS, boxHeight, enterAction, type EnterKey, type ImeMark } from '../src/composer'
+import { IME_TAIL_MS, boxHeight, enterAction, joinDrafts, type EnterKey, type ImeMark } from '../src/composer'
 import { composerKeys } from '../src/useComposer'
 
 const none: ImeMark = { composing: false, endedAt: Number.NEGATIVE_INFINITY }
@@ -99,5 +99,15 @@ describe('composerKeys intercept', () => {
     const keys = composerKeys(() => { sent++ }, () => false, () => false)
     keys.keydown(key({ timeStamp: performance.now() + 10_000 }))
     expect(sent).toBe(1)
+  })
+})
+
+describe('joinDrafts', () => {
+  it('keeps the order, adds nothing for a blank, never doubles the same text', () => {
+    expect(joinDrafts('first', 'second')).toBe('first\nsecond')
+    expect(joinDrafts('first \n', ' second ')).toBe('first\n second ')
+    expect(joinDrafts('first', '  ')).toBe('first')
+    expect(joinDrafts('', 'second')).toBe('second')
+    expect(joinDrafts('sent', 'sent ')).toBe('sent ')
   })
 })
