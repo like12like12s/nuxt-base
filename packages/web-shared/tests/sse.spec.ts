@@ -39,6 +39,20 @@ describe('readSse', () => {
     expect(fetchMock).toHaveBeenCalledWith('/stream', expect.objectContaining({ headers: { accept: 'text/event-stream' } }))
   })
 
+  it('aborted: no later event of the same chunk, and nothing to fall back from', async () => {
+    const got: string[] = []
+    const ac = new AbortController()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(streamOf(['data: 1\n\ndata: 2\n\n']), { status: 200 })))
+    expect(await readSse('/x', (e) => { got.push(e.data); ac.abort() }, ac.signal)).toBe(true)
+    expect(got).toEqual(['1'])
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('aborted', 'AbortError') }))
+    expect(await readSse('/x', () => {}, ac.signal)).toBe(true)
+  })
+
+  it('an empty event name is `message`', () => {
+    expect(parseSseFrames('event:\ndata: 1\n\n').events).toEqual([{ event: 'message', data: '1' }])
+  })
+
   it('sends the headers it is given', async () => {
     const fetchMock = vi.fn(async () => new Response(streamOf([]), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)

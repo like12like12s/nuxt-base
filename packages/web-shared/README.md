@@ -53,8 +53,8 @@ function that takes it.
   the clipboard also carries), `isImageFile`, `downscale(file)`.
 - **liveChannel** — `createLiveChannel({ url, onEvent, events, onOpen(again), onState, poll })` → `start` / `stop` / `restart`:
   an EventSource that lets go while the page is hidden, comes back when it is shown or the network returns, retries a
-  refused stream (2 s to 16 s) and, given `poll`, polls after 3 failures in a row. `again` = something may have been missed:
-  load the data. The server must resend or the app must reload; the channel does not replay.
+  refused stream (2 s to 16 s) and, given `poll`, polls after 3 failures in a row. Behind a proxy that may buffer, have the server send a first event and
+  name it in `helloEvent`. `again` = something may have been missed (every open but the first try after `start()`): load the data. The server must resend or the app must reload; the channel does not replay.
 - **sse** — `readSse(url, onEvent, signal, headers)`: a stream over `fetch`, for an endpoint that needs a header (EventSource
   sends none). One connection, no retry; `parseSseFrames` alone for a body the app reads itself.
 - **poll** — `createPoll(fn, ms, { immediate, backoff })`: no request while the page is hidden, one on return.

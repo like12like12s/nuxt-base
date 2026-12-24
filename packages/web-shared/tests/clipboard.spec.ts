@@ -44,6 +44,28 @@ describe('copyText', () => {
     expect(await copyText('x')).toBe(true)
     expect(copied[0]!.parent!.tagName).toBe('DIALOG')
   })
+  it('nothing focused (Safari does not focus a tapped button): the open modal dialog is found, not the inert page', async () => {
+    const dialog = document.querySelector('dialog')!
+    const all = document.querySelectorAll.bind(document)
+    vi.spyOn(document, 'querySelectorAll').mockImplementation(((s: string) => (s === 'dialog:modal' ? [dialog] : all(s))) as never)
+    expect(await copyText('x')).toBe(true)
+    expect(copied[0]!.parent).toBe(dialog)
+    vi.restoreAllMocks()
+  })
+  it('execCommand said true but the field never took the focus: false, unless the copy event took the text', async () => {
+    vi.spyOn(HTMLTextAreaElement.prototype, 'focus').mockImplementation(() => {})
+    expect(await copyText('x')).toBe(false)
+    const setData = vi.fn()
+    document.execCommand = () => {
+      document.dispatchEvent(Object.assign(new Event('copy', { cancelable: true }), { clipboardData: { setData } }))
+      return true
+    }
+    expect(await copyText('y')).toBe(true)
+    expect(setData).toHaveBeenCalledWith('text/plain', 'y')
+    document.dispatchEvent(Object.assign(new Event('copy'), { clipboardData: { setData } }))
+    expect(setData, 'the listener is gone').toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+  })
   it('false when both ways fail, also when execCommand throws', async () => {
     execOk = false
     expect(await copyText('x')).toBe(false)

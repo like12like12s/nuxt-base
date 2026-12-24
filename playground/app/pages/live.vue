@@ -9,6 +9,8 @@
       <Btn data-test="notice-push" @click="notice = 'push'">Pushing notice</Btn>
     </div>
     <p v-if="notice" data-test="notice" :class="notice === 'float' ? 'fixed bottom-4 right-4' : '-order-1'">Saved</p>
+    <Btn data-test="open-dialog" @click="dialog?.showModal()">Open dialog</Btn>
+    <dialog ref="dialog"><Btn data-test="dialog-copy" @click="copyUnfocused">{{ copied ? 'Copied' : 'Copy' }}</Btn></dialog>
     <Markdown data-test="md" :source="md" />
   </main>
 </template>
@@ -20,6 +22,9 @@ const state = ref<LiveState>('stopped')
 const log = ref<string[]>([])
 const notice = ref<'' | 'float' | 'push'>('')
 const { copied, copy } = useCopyFeedback()
+const dialog = ref<HTMLDialogElement>()
+// what Safari does: a tapped button takes no focus
+const copyUnfocused = () => { (document.activeElement as HTMLElement).blur(); copy('from the dialog') }
 const md = '## Title\n- [ ] open\n- [x] done\n\n|a|b|\n|--|--|\n|1|2|\n\n[bad](javascript:alert(1)) and https://example.com/x.'
 
 const live = createLiveChannel({

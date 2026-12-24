@@ -43,7 +43,8 @@ export interface MarkdownOptions {
   codeIsInteractive?: boolean
   /** opening and closing HTML of a fenced block; the lines between them are escaped text */
   codeBlock?: { open: (lang: string) => string; close: string }
-  /** a last pass over the text outside code and links: wrap what it finds in `stash(html)` */
+  /** a last pass over the escaped text outside code, links and tags, one call per piece between them: wrap what it finds
+   * in `stash(html)` */
   refs?: (text: string, stash: (html: string) => string) => string
 }
 
@@ -53,6 +54,8 @@ export const escapeHtml = (s: string): string =>
 // Placeholder delimiter of inline(). Stripped from every source first, so no input can forge a placeholder and have
 // generated HTML spliced into an attribute.
 const PH = '\u0000'
+const KEPT = /\u0000\d+\u0000/g
+const KEPT_SPLIT = /(\u0000\d+\u0000)/
 const clean = (s: string) => s.replaceAll(PH, '\uFFFD')
 
 const cls = (c: string | undefined) => (c ? ` class="${c}"` : '')
@@ -66,49 +69,58 @@ const safeUrl = (url: string) => /^(https?:|mailto:|\/(?![/\\])|#)/i.test(url) &
 const URL_CH = '[!#-;=?-~]'
 const MD_LINK = /\[([^[\]\n]{1,1000})\]\(([^)\s"<>]{1,2048})\)/g
 const AUTOLINK = new RegExp(`&lt;(https?:${URL_CH}{1,2048}?)&gt;`, 'g')
-const BARE_URL = new RegExp(`https?:\\/\\/${URL_CH}+`, 'g')
+const BARE_URL = new RegExp(`https?:\\/\\/${URL_CH}{1,2048}`, 'g')
 const EM = /(^|[\s(])\*(?!\s)([^*\n]*[^\s*])\*(?=$|[\s.,!?)])/g
 // both ends hug the text and neither == touches a word, so `a == b == c` and `x==1 && y==2` stay plain
 const MARK = /(^|[^\w=])==(?=[^\s=])([^=\n]*?[^\s=])==(?![\w=])/g
 
 /** a bare URL without the punctuation or closing quote after it; a ")" stays when the URL opened it */
 const trimUrl = (raw: string): string => {
-  let url = raw.replace(/&(?:quot|lt|gt);.*$/, '')
+  const url = raw.replace(/&(?:quot|lt|gt);.*$/, '')
+  let extra = 0 // closing brackets the URL never opened
+  for (const ch of url) extra += ch === ')' ? 1 : ch === '(' ? -1 : 0
+  let end = url.length
   for (;;) {
-    const last = url.at(-1) ?? ''
-    if (!/[.,;:!?)\]']/.test(last)) return url
-    if (last === ')' && url.split('(').length >= url.split(')').length) return url
-    url = url.slice(0, -1)
+    const last = url[end - 1] ?? ''
+    if (url.endsWith('&amp;', end)) end -= 5 // one character of the source
+    else if (last === ')' ? extra-- > 0 : last && '.,;:!?]\''.includes(last)) end--
+    else return url.slice(0, end)
   }
 }
 
-/** Constructs that must not feed each other (code is never linkified, a link never linked again) are pulled out to
- * placeholders and restored at the end. */
+/** Constructs that must not feed each other (code is never linkified, a link never linked again, a class name never read
+ * as text) are pulled out to placeholders and restored at the end. */
 function inline(s: string, o: MarkdownOptions): string {
   const c = o.classes ?? {}
   const keep: string[] = []
   const stash = (html: string) => `${PH}${keep.push(html) - 1}${PH}`
+  const tag = (name: 'strong' | 'em' | 'del' | 'mark', body: string) => stash(`<${name}${cls(c[name])}>`) + body + stash(`</${name}>`)
+  const em = (_m: string, before: string, body: string) => before + tag('em', body)
+  const codes = new Set<string>()
   const link = (url: string, label: string) => {
     if (!safeUrl(url)) return `${label} (${url})`
     return o.link ? o.link(url, label) : `<a href="${url}" target="_blank" rel="noopener"${cls(c.a)}>${label}</a>`
   }
   let out = escapeHtml(s)
-    .replace(/`([^`]+)`/g, (_m, code: string) => stash(o.inlineCode ? o.inlineCode(code) : `<code${cls(c.code)}>${code}</code>`))
-    // before the tags below: their class="…" holds an = the highlight body refuses
-    .replace(MARK, `$1<mark${cls(c.mark)}>$2</mark>`)
-    .replace(/~~([^~\n]+)~~/g, `<del${cls(c.del)}>$1</del>`)
-    .replace(/\*\*((?:[^*]|\*[^*])+?)\*\*/g, (_m, body: string) => `<strong${cls(c.strong)}>${body.replace(EM, `$1<em${cls(c.em)}>$2</em>`)}</strong>`)
-    .replace(EM, `$1<em${cls(c.em)}>$2</em>`)
+    .replace(/(`{1,3})([^`]+)\1/g, (_m, _ticks: string, code: string) => {
+      const kept = stash(o.inlineCode ? o.inlineCode(code) : `<code${cls(c.code)}>${code}</code>`)
+      codes.add(kept)
+      return kept
+    })
+    .replace(MARK, (_m, before: string, body: string) => before + tag('mark', body))
+    .replace(/~~([^~\n]+)~~/g, (_m, body: string) => tag('del', body))
+    .replace(/\*\*((?:[^*]|\*[^*])+?)\*\*/g, (_m, body: string) => tag('strong', body.replace(EM, em)))
+    .replace(EM, em)
   if (o.links !== false) {
     out = out
       .replace(MD_LINK, (_m, label: string, url: string) =>
-        o.codeIsInteractive && label.includes(PH) ? `${label} (${url})` : stash(link(url, label)))
+        o.codeIsInteractive && label.match(KEPT)?.some((k) => codes.has(k)) ? `${label} (${url})` : stash(link(url, label)))
       .replace(AUTOLINK, (_m, url: string) => stash(link(url, url)))
       .replace(BARE_URL, (m: string) => {
         const url = trimUrl(m)
         return stash(link(url, url)) + m.slice(url.length)
       })
-    if (o.refs) out = o.refs(out, stash)
+    if (o.refs) out = out.split(KEPT_SPLIT).map((piece, i) => (i % 2 || !piece ? piece : o.refs!(piece, stash))).join('')
   }
   // a stash can hold another placeholder (code inside a link label)
   for (let prev = ''; out !== prev;) {
@@ -152,11 +164,13 @@ export function renderMarkdown(source: string | null | undefined, opts: Markdown
 
   for (const raw of clean(source).split('\n')) {
     const t = raw.trim()
-    if (t.startsWith('```')) {
+    // the language holds no backtick: ```x``` on one line is inline code
+    const fence = t.match(inCode ? /^```()/ : /^`{3,}([^`]*)$/)
+    if (fence) {
       if (inCode) out.push(block.close)
       else {
         closeLists(); closeQuote(); flushTable()
-        out.push(block.open(escapeHtml(t.slice(3).trim())))
+        out.push(block.open(escapeHtml(fence[1]!.trim())))
       }
       inCode = !inCode
       continue

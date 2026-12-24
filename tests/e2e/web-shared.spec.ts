@@ -82,6 +82,13 @@ test('copy button works without a secure context (no clipboard API)', async ({ p
   await expect(page.getByTestId('copy')).toHaveText('Copied')
   await expect(page).toHaveTitle('copied:copied text')
   await expect(page.getByTestId('copy')).toBeFocused()
+
+  // behind a modal dialog the page is inert: the text must still reach the clipboard
+  await page.evaluate(() => window.addEventListener('copy', (e) => { document.title = `event:${e.clipboardData?.getData('text/plain')}:${document.activeElement?.tagName}` }))
+  await page.getByTestId('open-dialog').click()
+  await page.getByTestId('dialog-copy').click()
+  await expect(page.getByTestId('dialog-copy')).toHaveText('Copied')
+  await expect(page).toHaveTitle('event:from the dialog:TEXTAREA')
 })
 
 test('Markdown.vue: shared rules, the layer\'s look, no script address', async ({ page }) => {
@@ -99,6 +106,11 @@ test('layout helpers: a floating notice passes, a pushing one is named; lint and
   await expectNoLayoutShift(page, () => page.getByTestId('notice-float').click(), opts)
   await expect(expectNoLayoutShift(page, () => page.getByTestId('notice-push').click(), opts)).rejects.toThrow(/copy\.y moved/)
   await expect(expectNoLayoutShift(page, async () => {}, { ...opts, minAnchors: 9 })).rejects.toThrow('9 needed')
+
+  // scrolling to a trigger below the fold is no shift
+  await page.evaluate(() => { document.querySelector('main')!.style.paddingBottom = '3000px' })
+  await expectNoLayoutShift(page, () => page.evaluate(() => window.scrollTo(0, 500)), opts)
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('main')!.style.paddingBottom = '' })
 
   const lint = await settledLayoutLint(page, 6_000, 'data-test')
   expect(lint.violations).toEqual([])

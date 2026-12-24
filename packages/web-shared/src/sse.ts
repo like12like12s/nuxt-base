@@ -20,7 +20,7 @@ export function parseSseFrames(buffer: string): { events: SseEvent[]; rest: stri
       const field = i === -1 ? line : line.slice(0, i)
       let value = i === -1 ? '' : line.slice(i + 1)
       if (value.startsWith(' ')) value = value.slice(1)
-      if (field === 'event') event = value
+      if (field === 'event') event = value || 'message'
       else if (field === 'data') data.push(value)
     }
     if (data.length) events.push({ event, data: data.join('\n') })
@@ -29,8 +29,8 @@ export function parseSseFrames(buffer: string): { events: SseEvent[]; rest: stri
 }
 
 /**
- * Read an SSE stream until it ends or `signal` aborts. True = the server closed the stream normally, false = the
- * connection failed or answered non-2xx (the caller falls back). A throwing `onEvent` cancels the stream and rejects
+ * Read an SSE stream until it ends or `signal` aborts; no event arrives after the abort. True = the server closed the
+ * stream normally or the caller aborted, false = the connection failed or answered non-2xx (the caller falls back). A throwing `onEvent` cancels the stream and rejects
  * with that error. Goes through `window.fetch`, so an app that wraps it to add a token needs no `headers`.
  */
 export async function readSse(url: string, onEvent: (e: SseEvent) => void, signal: AbortSignal, headers: Record<string, string> = {}): Promise<boolean> {
@@ -38,7 +38,7 @@ export async function readSse(url: string, onEvent: (e: SseEvent) => void, signa
   try {
     res = await fetch(url, { headers: { accept: 'text/event-stream', ...headers }, signal })
   } catch {
-    return false
+    return signal.aborted
   }
   if (!res.ok || !res.body) return false
   const reader = res.body.getReader()
@@ -49,14 +49,17 @@ export async function readSse(url: string, onEvent: (e: SseEvent) => void, signa
     try {
       chunk = await reader.read()
     } catch {
-      return false
+      return signal.aborted
     }
     if (chunk.done) return true
     buffer += decoder.decode(chunk.value, { stream: true })
     const { events, rest } = parseSseFrames(buffer)
     buffer = rest
     try {
-      for (const e of events) onEvent(e)
+      for (const e of events) {
+        if (signal.aborted) return true
+        onEvent(e)
+      }
     } catch (err) {
       reader.cancel().catch(() => { /* already closed */ })
       throw err

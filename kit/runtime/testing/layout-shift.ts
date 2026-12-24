@@ -7,6 +7,9 @@
 //
 //   await expectNoLayoutShift(page, () => page.getByTestId('save').click(), { anchors: { header: 'header', form: '#form' } })
 //
+// `trigger` must wait until the element is on the page (or gone): what comes later is not measured. Scrolling alone is no
+// shift: an anchor passes when it kept its place on the screen or in the scrolled content.
+//
 // Always measured: the first rendered row of the main content (the deepest first-child chain under `main`).
 import type { Page } from '@playwright/test'
 
@@ -18,7 +21,8 @@ export interface LayoutShiftOptions {
   /** fewer anchors on screen than this = the check proves nothing, so it fails; default 2 */
   minAnchors?: number
 }
-interface Box { x: number; y: number; w: number; h: number }
+/** x, y on the screen; sx, sy in the scrolled content */
+interface Box { x: number; y: number; w: number; h: number; sx: number; sy: number }
 
 const PROBE = 'data-shift-probe'
 
@@ -58,7 +62,13 @@ function measure(page: Page): Promise<Record<string, Box>> {
       const out: Record<string, Box> = {}
       document.querySelectorAll(`[${PROBE}]`).forEach((el) => {
         const r = el.getBoundingClientRect()
-        out[el.getAttribute(PROBE)!] = { x: r.x, y: r.y, w: r.width, h: r.height }
+        let sx = r.x
+        let sy = r.y
+        for (let p: Element | null = el; p && getComputedStyle(p).position !== 'fixed'; p = p.parentElement) {
+          if (!p.parentElement) { sx += scrollX; sy += scrollY } // <html>: the page's own scroll
+          else if (p !== el && p !== document.scrollingElement) { sx += p.scrollLeft; sy += p.scrollTop }
+        }
+        out[el.getAttribute(PROBE)!] = { x: r.x, y: r.y, w: r.width, h: r.height, sx, sy }
       })
       resolve(out)
     }))
@@ -79,8 +89,10 @@ export async function expectNoLayoutShift(page: Page, trigger: () => Promise<unk
     const a = before[name]
     const b = after[name]
     if (!a || !b) { moved.push(`${name} is no longer on the page`); continue }
+    const same = (k: keyof Box) => Math.abs(b[k] - a[k]) < 0.5
     for (const k of ['x', 'y', 'w', 'h'] as const) {
-      if (Math.abs(b[k] - a[k]) >= 0.5) moved.push(`${name}.${k} moved (${a[k]} -> ${b[k]})`)
+      if (same(k) || (k === 'x' && same('sx')) || (k === 'y' && same('sy'))) continue
+      moved.push(`${name}.${k} moved (${a[k]} -> ${b[k]})`)
     }
   }
   if (moved.length) throw new Error(`layout shift:\n${moved.join('\n')}`)

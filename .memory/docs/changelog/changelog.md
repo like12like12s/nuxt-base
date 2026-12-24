@@ -9,6 +9,7 @@ description: Change history of nuxt-base (newest first)
 - **Security**: `Markdown.vue` renders through the shared renderer. Its link rule took any scheme, so `[x](javascript:…)` was a live link in every layer app that shows markdown somebody else wrote. Covered by the playground e2e and the package's hostile-input specs. Not caught earlier: the component had no hostile-input test.
 - Fixed while moving (all from agent-remote's renderer): a task item `- [ ]` drew as checked, every top-level list item got its own list, a one-dash table separator was not read as a header row, `2 * 3 * 4` became italic.
 - testkit: `layout-shift.ts`, `layout-lint.ts`, `layout-sweep.ts` (from agent-remote e2e, its selectors turned into options) → `tests/kit/` of a UI app; the web-shared release also ships them compiled under `testing/`.
+- Blind review before the release (12 findings, all fixed with specs): a long run of `)` after a URL froze the markdown renderer; `stop()` inside a channel callback was undone; `helloEvent` had no time limit, so a buffering proxy never reached the fallback; a copy behind a modal dialog said "copied" with nothing copied; a late first connection did not ask for a reload.
 - Playground page `/live` + e2e: a refused stream comes back, a hidden page lets go, copy without a clipboard API, a pushing notice is caught.
 
 ### t5109 — `EmptyState`: the hint line is readable (zinc-500 -> zinc-400)

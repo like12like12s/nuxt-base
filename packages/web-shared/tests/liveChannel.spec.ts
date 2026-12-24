@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createLiveChannel, type LiveChannelOptions } from '../src/liveChannel'
+import { createLiveChannel, type LiveChannel, type LiveChannelOptions } from '../src/liveChannel'
 
 class FakeSource extends EventTarget {
   static all: FakeSource[] = []
@@ -31,7 +31,7 @@ afterEach(() => { stop(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
 function make(opts: Partial<LiveChannelOptions> = {}) {
   const log: string[] = []
-  const ch = createLiveChannel({
+  const ch: LiveChannel = createLiveChannel({
     url: '/stream',
     onEvent: (e) => log.push(`${e.event}:${e.data}`),
     onOpen: (again) => log.push(again ? 'open again' : 'open'),
@@ -140,6 +140,77 @@ describe('createLiveChannel', () => {
     last().send('hello', '{}')
     expect(ch.state()).toBe('up')
     expect(log).toEqual(['open', 'hello:{}'])
+  })
+
+  it('helloEvent that never comes (a proxy that buffers) counts as a failure, up to the fallback', () => {
+    const poll = vi.fn()
+    const { ch, log } = make({ helloEvent: 'hello', helloMs: 1000, retryMs: () => 1, poll, pollMs: 1e6 })
+    for (let i = 0; i < 3; i++) {
+      last().open()
+      vi.advanceTimersByTime(1000)
+      expect(openCount()).toBe(0)
+      vi.advanceTimersByTime(1)
+    }
+    expect(ch.state()).toBe('polling')
+    expect(poll).toHaveBeenCalledTimes(1)
+    expect(log).toEqual([])
+  })
+  it('helloEvent in time: the wait is over for good', () => {
+    const { ch } = make({ helloEvent: 'hello', helloMs: 1000 })
+    last().open()
+    last().send('hello', '')
+    vi.advanceTimersByTime(60_000)
+    expect(ch.state()).toBe('up')
+    expect(FakeSource.all).toHaveLength(1)
+  })
+
+  it.each([
+    ['started while hidden', () => { hidden = true }, () => setHidden(false)],
+    ['the first try failed', () => {}, () => { last().fail(true); vi.advanceTimersByTime(2000) }],
+    ['the network returned before the first open', () => {}, () => window.dispatchEvent(new Event('online'))],
+  ])('a late first connection says `again`: %s', (_n, before, then) => {
+    before()
+    const { log } = make()
+    then()
+    last().open()
+    expect(log).toEqual(['open again'])
+  })
+
+  describe('stop() and restart() from inside a callback hold', () => {
+    const quiet = (poll: ReturnType<typeof vi.fn>) => {
+      const n = FakeSource.all.length
+      vi.advanceTimersByTime(120_000)
+      expect(FakeSource.all).toHaveLength(n)
+      expect(openCount()).toBe(0)
+      expect(poll).not.toHaveBeenCalled()
+    }
+    it.each(['connecting', 'up', 'down', 'polling'] as const)('onState(%s) -> stop()', (at) => {
+      const poll = vi.fn()
+      const { ch, log } = make({ poll, pollMs: 10, failsBeforePoll: at === 'polling' ? 1 : 9, onState: (s) => { if (s === at) stop() } })
+      if (at !== 'connecting') { if (at === 'up') last().open(); else last().fail(true) }
+      expect(ch.state()).toBe('stopped')
+      quiet(poll)
+      expect(log).toEqual([])
+    })
+    it('the url function and onOpen -> stop(): nothing opens, the hello is not delivered', () => {
+      const poll = vi.fn()
+      make({ poll, url: () => { stop(); return '/x' } })
+      quiet(poll)
+      const { log } = make({ helloEvent: 'hello', onOpen: () => stop() })
+      last().send('hello', '1')
+      expect(log).toEqual([])
+      quiet(poll)
+    })
+    it('onState(down) -> restart(): one connection, and it stays', () => {
+      let once = true
+      const { ch } = make({ onState: (s) => { if (s === 'down' && once) { once = false; ch.restart() } } })
+      last().fail(true)
+      expect(openCount()).toBe(1)
+      last().open()
+      vi.advanceTimersByTime(60_000)
+      expect(FakeSource.all).toHaveLength(2)
+      expect(ch.state()).toBe('up')
+    })
   })
 
   it('the network returning starts over: a socket that slept may still look open', () => {

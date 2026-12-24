@@ -48,6 +48,18 @@ describe('inline', () => {
     expect(hrefs('see https://x.y/a, (https://x.y/b) <https://x.y/c> "https://x.y/d" https://x.y/eครับ https://x.y/f_(g)')).toEqual(
       ['https://x.y/a', 'https://x.y/b', 'https://x.y/c', 'https://x.y/d', 'https://x.y/e', 'https://x.y/f_(g)'])
   })
+  it('an `&` at the end of a URL leaves no stray entity', () => {
+    const el = dom('https://x.y/?a=1& next, https://x.y/?a=1&b=2;')
+    expect(el.textContent).toBe('https://x.y/?a=1& next, https://x.y/?a=1&b=2;')
+    expect([...el.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['https://x.y/?a=1', 'https://x.y/?a=1&b=2'])
+  })
+  it('a fence on one line is inline code, not the start of a block', () => {
+    expect(renderMarkdown('```foo```\nafter **b**')).toBe('<p><code>foo</code></p><p>after <strong>b</strong></p>')
+    expect(renderMarkdown('````md\nx\n````')).toBe('<pre><code data-lang="md">x\n</code></pre>')
+  })
+  it('a class with brackets does not break a formatted link label', () => {
+    expect(renderMarkdownInline('[**a**](https://x)', { classes: { strong: 'text-[#fff]' } })).toContain('><strong class="text-[#fff]">a</strong></a>')
+  })
   it('code is never linkified; links: false makes none', () => {
     expect(hrefs('`https://x.y` [l](https://x.y/`z`)')).not.toContain('https://x.y')
     expect(renderMarkdownInline('[a](https://x.y) https://x.y', { links: false })).toBe('[a](https://x.y) https://x.y')
@@ -75,7 +87,7 @@ describe('hostile input', () => {
   })
   it('long hostile lines stay fast', () => {
     const t0 = performance.now()
-    for (const s of ['['.repeat(50_000), '**'.repeat(25_000), 'https://'.repeat(6000), '=='.repeat(25_000), '`'.repeat(50_000)]) renderMarkdown(s)
+    for (const s of ['['.repeat(50_000), '**'.repeat(25_000), 'https://'.repeat(6000), '=='.repeat(25_000), '`'.repeat(50_000), 'https://x' + ')'.repeat(50_000), 'https://x/' + '&'.repeat(50_000), '**a** '.repeat(10_000)]) renderMarkdown(s)
     expect(performance.now() - t0).toBeLessThan(3000)
   })
 })
@@ -90,6 +102,14 @@ describe('hooks', () => {
       refs: (text, stash) => text.replace(/\bt\d+\b/g, (r) => stash(`<i>${r}</i>`)),
     })
     expect(out).toBe('<p><button>t12</button> <i>t34</i> <a href="https://x" data-own>t56</a> <button>c</button> (<a href="https://y" data-own>https://y</a>)</p><pre data-l="sh">ls\n</pre>')
+  })
+  it('refs sees text only: no class names, no placeholder numbers', () => {
+    const refs: MarkdownOptions['refs'] = (text, stash) => text.replace(/\d+/g, (n) => stash(`<i>${n}</i>`))
+    expect(renderMarkdown('[#1 `c`](https://x) 0 **5**', { refs, classes: { strong: 'w-100' } })).toBe(
+      '<p><a href="https://x" target="_blank" rel="noopener">#1 <code>c</code></a> <i>0</i> <strong class="w-100"><i>5</i></strong></p>')
+  })
+  it('bold in a label is not code: the link stays with interactive code', () => {
+    expect(renderMarkdownInline('[**a**](https://x)', { codeIsInteractive: true })).toContain('<a href="https://x"')
   })
   it('the link hook never sees a refused address', () => {
     renderMarkdown('[x](javascript:1)', { link: () => { throw new Error('called') } })
