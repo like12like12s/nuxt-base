@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5490 — `text-danger` is readable (red-700 -> red-400), `bg-danger` unchanged
+- Released in **v0.5.25**. One token served as fill and as text: red-700 is right behind text and 3.10:1 as text on zinc-950. `text-danger` now has its own variable `--text-color-danger` (Tailwind reads `--text-color-*` before `--color-*`), so no app has to change a class.
+- red-400 is the error-text colour the layer's own components already use (Field, IconButton danger, DropdownItem danger).
+- Tests: `layer.spec.ts` (@smoke) measures `text-danger` on bg, surface and surface-2 (red before: 3.10) and that `bg-danger` still matches the Danger button; `theme-override.spec.ts` pins which variable each utility reads. Not caught earlier: the playground showed the token only as a swatch.
+- Sweep: of the apps on the layer, remind (and the archived card-shop-poc) use `text-danger`; none redefines `--color-danger`. Apps get the colour when they bump the layer.
+
 ### t5347 — `text-faint` is readable (zinc-500 -> zinc-400)
 - Released in **v0.5.24**. User choice (ask qb04c0945) over an in-between shade or keeping the colour for icons only; `text-faint` now looks like `text-muted` and differs by size only.
 - zinc-500 is 4.12:1 on zinc-950 and apps use the token for small text. Each app gets the colour when it bumps the layer tag; an app that redefines `--color-faint` (story-video, already zinc-400) keeps its own.

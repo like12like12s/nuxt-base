@@ -18,6 +18,13 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.24 -> 0.5.25
+
+- The layer's `text-danger` is red-400 instead of red-700 (t5490): 3.10:1 on zinc-950 was below WCAG 1.4.3 (4.5:1). It reads its own
+  variable, `--text-color-danger`; `bg-danger` and `border-danger` keep `--color-danger` (red-700).
+- `app/` css of a UI app that redefines `--color-danger`, or that has a light theme: set `--text-color-danger` too (red-400 on white is
+  below 4.5:1; red-700 fits there).
+
 ## 0.5.23 -> 0.5.24
 
 - The layer's `--color-faint` (`text-faint`) is zinc-400 instead of zinc-500 (t5347): 4.12:1 on zinc-950 was below WCAG 1.4.3 (4.5:1).
