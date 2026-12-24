@@ -4,7 +4,7 @@
     <h2 class="text-base font-semibold text-zinc-100">{{ title }}</h2>
     <p v-if="description" class="mt-1 max-w-md text-sm leading-6 text-zinc-400">{{ description }}</p>
     <div v-if="$slots.default" class="mt-5 flex flex-wrap items-center justify-center gap-2"><slot /></div>
-    <p v-if="hint" class="mt-4 text-xs text-zinc-500">{{ hint }}</p>
+    <p v-if="hint" class="mt-4 text-xs text-zinc-400">{{ hint }}</p>
   </div>
 </template>
 

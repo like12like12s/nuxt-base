@@ -1,10 +1,29 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 function watchErrors(page: Page) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })
   return errors
+}
+
+/** WCAG contrast of an element's text on the body background (opaque colours, no surface in between). Painted on a canvas because Tailwind colours compute to oklch(). */
+function contrastOnPage(el: Locator) {
+  return el.evaluate((node) => {
+    const ctx = document.createElement('canvas').getContext('2d')!
+    const luminance = (color: string) => {
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, 1, 1)
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => {
+        const c = v / 255
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      }) as [number, number, number]
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const bg = luminance(getComputedStyle(document.body).backgroundColor)
+    const fg = luminance(getComputedStyle(node).color)
+    return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
+  })
 }
 
 test('layer renders: tokens, components, async patterns, head defaults, no JS errors', { tag: ['@smoke'] }, async ({ page }) => {
@@ -44,6 +63,10 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   await expect(page.getByTestId('async')).toContainText('item 1')
   await page.getByRole('radio', { name: 'empty' }).click()
   await expect(page.getByTestId('async')).toContainText('ยังไม่มีรายการ')
+  // WCAG 1.4.3: every line of the empty state is small text, >= 4.5:1; it sits straight on the page background here (t5109)
+  for (const text of ['ยังไม่มีรายการ', 'เริ่มด้วยการเพิ่มรายการแรก', 'กด N เพื่อเพิ่มรายการ']) {
+    expect(await contrastOnPage(page.getByTestId('async').getByText(text, { exact: true })), text).toBeGreaterThanOrEqual(4.5)
+  }
 
   // t3729: the cards' skeleton is the real component with placeholder rows - nothing below moves when the data lands
   const cardsBox = page.getByTestId('skel-cards')
@@ -134,6 +157,8 @@ test('error page from the layer renders for unknown routes', { tag: ['@smoke'] }
   await page.goto('/does-not-exist')
   await expect(page.getByRole('heading', { name: 'ไม่พบหน้านี้' })).toBeVisible()
   await expect(page.getByText('404')).toBeVisible()
+  // large text: >= 3:1 (WCAG 1.4.3)
+  expect(await contrastOnPage(page.getByText('404', { exact: true }))).toBeGreaterThanOrEqual(3)
   await page.getByRole('button', { name: 'กลับหน้าแรก' }).click()
   await expect(page.getByTestId('title')).toBeVisible()
   expect(errors.filter((e) => !e.includes('404') && !e.includes('NUXT_E1005'))).toEqual([])

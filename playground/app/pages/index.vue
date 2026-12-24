@@ -51,7 +51,7 @@
       <Segmented v-model="demo" :options="[{ value: 'loading', label: 'loading' }, { value: 'error', label: 'error' }, { value: 'empty', label: 'empty' }, { value: 'data', label: 'data' }]" />
       <div data-test="async">
         <AsyncState :pending="demo === 'loading'" :error="demo === 'error' ? new Error('API 503: upstream down') : undefined" :empty="demo === 'empty'" :retry="() => (demo = 'data')">
-          <template #empty><EmptyState title="ยังไม่มีรายการ" description="เริ่มด้วยการเพิ่มรายการแรก"><Btn size="sm">เพิ่มรายการ</Btn></EmptyState></template>
+          <template #empty><EmptyState title="ยังไม่มีรายการ" description="เริ่มด้วยการเพิ่มรายการแรก" hint="กด N เพื่อเพิ่มรายการ"><Btn size="sm">เพิ่มรายการ</Btn></EmptyState></template>
           <ul class="text-sm list-disc pl-5"><li>item 1</li><li>item 2</li></ul>
         </AsyncState>
       </div>

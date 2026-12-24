@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5109 — `EmptyState`: the hint line is readable (zinc-500 -> zinc-400)
+- 12px text in zinc-500 on zinc-950 is 4.12:1, below WCAG 1.4.3 (4.5:1); found on remind (t4990).
+- Test: `layer.spec.ts` (@smoke) measures title, description and hint on the built playground (red before: 4.12). Not caught earlier because the playground never rendered a `hint` and nothing measured text contrast.
+- Sweep of every `.vue` and kit template: the error page's big status code was zinc-700 (about 1.9:1, large text needs 3:1), now zinc-500 and measured in the same spec. The other `text-zinc-500/600` are icons.
+- Left alone: the `text-faint` token is the same zinc-500 and apps use it for small text (t5347: changing it recolours every app).
+
 ### t5088 — web-shared 0.2.0: drafts between windows, a send that overtakes an upload, `joinDrafts`
 - Brought over from agent-remote (t4938, t4974, t4976, t5081), where the moved modules had changed since 0.1.0.
 - `draftSync`: `openDraftWindows(onMsg, { prefix })` lets the windows and tabs of one browser tell each other about a draft (channel `<prefix>-draft`); the uploader empties a sent text that a late upload left on the server, and reports `settled` / `stored`; new `edits()` and `superseded()`.

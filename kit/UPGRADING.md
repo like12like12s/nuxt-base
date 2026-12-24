@@ -18,6 +18,12 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.21 -> next
+
+- Nothing to change for the kit. `EmptyState` draws its `hint` in zinc-400 instead of zinc-500 (t5109): 4.12:1 on zinc-950 was below
+  WCAG 1.4.3 (4.5:1). The error page's status code goes from zinc-700 to zinc-500. App-side small text in `text-zinc-500` / `text-faint` keeps 4.12:1.
+- Own code that calls the auto-imported `createDraftUploader` (t5088, web-shared 0.2.0): it now needs `get` next to `put`.
+
 ## 0.5.20 -> 0.5.21
 
 - `nuxt.config.ts` of a UI app (t5159) — the layer now sets `nitro.compressPublicAssets` (gzip + brotli), so the node server
