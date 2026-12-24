@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
-import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { basename, join } from 'node:path'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { findBrokenHtml, isCompleteHtml } from '../../modules/spa-generate'
 
 const doc = '<!DOCTYPE html><html><body><div id="__nuxt"></div></body></html>\n'
@@ -37,37 +37,57 @@ describe('findBrokenHtml', () => {
 })
 
 // Real `nuxt generate` of the playground (ssr:false via the layer): the module must drop `/` and its check must fail
-// the build on a torn prerendered file. Builds use their own buildDir + tmp output (playground config).
-describe('nuxt generate on the playground', () => {
+// the build on a torn prerendered file. Each build has its own buildDir + tmp output (playground config). The two run at
+// the same time on purpose: on a shared buildDir nuxt.lock refuses the second one, as it did when two checkouts were
+// verified at once (t5504).
+describe('nuxt generate on the playground, two at once', () => {
   const REPO = fileURLToPath(new URL('../..', import.meta.url))
-  const generate = (out: string, env: Record<string, string> = {}) => {
-    const r = spawnSync('npx', ['nuxt', 'generate', 'playground'], {
-      cwd: REPO,
-      encoding: 'utf8',
-      timeout: 110_000,
-      killSignal: 'SIGKILL',
-      // the outer run's VITEST/TEST/NODE_ENV make the nuxt CLI log as a test run (no per-route lines)
-      env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !['TEST', 'NODE_ENV', 'FORCE_COLOR'].includes(k))), NO_COLOR: '1', NUXT_BASE_GENERATE_OUT: out, ...env },
+  // the outer run's VITEST/TEST/NODE_ENV make the nuxt CLI log as a test run (no per-route lines)
+  const outerEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !['TEST', 'NODE_ENV', 'FORCE_COLOR'].includes(k)))
+  const generate = (out: string, env: Record<string, string> = {}) =>
+    new Promise<{ status: number | null; log: string }>((resolve, reject) => {
+      const child = spawn('npx', ['nuxt', 'generate', 'playground'], {
+        cwd: REPO,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: 110_000,
+        killSignal: 'SIGKILL',
+        env: { ...outerEnv, NO_COLOR: '1', NUXT_BASE_GENERATE_OUT: out, ...env },
+      })
+      let log = ''
+      child.stdout.on('data', (c) => { log += c })
+      child.stderr.on('data', (c) => { log += c })
+      child.on('error', reject)
+      child.on('close', (status) => resolve({ status, log: stripVTControlCharacters(log) }))
     })
-    return { status: r.status, log: stripVTControlCharacters(`${r.stdout}\n${r.stderr}`) }
+  const outs: string[] = []
+  const newOut = () => {
+    outs.push(mkdtempSync(join(tmpdir(), 'nuxt-base-generate-')))
+    return outs.at(-1)!
   }
-  let out = ''
-  afterEach(() => rmSync(out, { recursive: true, force: true }))
+  let clean: { status: number | null; log: string }
+  let broken: { status: number | null; log: string }
+
+  beforeAll(async () => {
+    const [a, b] = [newOut(), newOut()]
+    ;[clean, broken] = await Promise.all([generate(a), generate(b, { NUXT_BASE_TORN_PROBE: '1' })])
+  }, 120_000)
+  afterAll(() => {
+    for (const out of outs) {
+      rmSync(out, { recursive: true, force: true })
+      rmSync(join(REPO, 'playground/node_modules/.cache', basename(out)), { recursive: true, force: true })
+    }
+  })
 
   it('prerenders /index.html but not /, and every HTML file is complete', () => {
-    out = mkdtempSync(join(tmpdir(), 'nuxt-base-generate-'))
-    const r = generate(out)
-    expect(r.status, r.log).toBe(0)
-    expect(r.log).toMatch(/├─ \/index\.html/)
-    expect(r.log).not.toMatch(/├─ \/ \(/)
-    expect(findBrokenHtml(join(out, 'public'))).toEqual([])
-  }, 120_000)
+    expect(clean.status, clean.log).toBe(0)
+    expect(clean.log).toMatch(/├─ \/index\.html/)
+    expect(clean.log).not.toMatch(/├─ \/ \(/)
+    expect(findBrokenHtml(join(outs[0]!, 'public'))).toEqual([])
+  })
 
   it('fails the generate and names the file when a prerendered page is torn', () => {
-    out = mkdtempSync(join(tmpdir(), 'nuxt-base-generate-'))
-    const r = generate(out, { NUXT_BASE_TORN_PROBE: '1' })
-    expect(r.status).not.toBe(0)
-    expect(r.log).toContain('broken HTML after prerender')
-    expect(r.log).toContain(join(out, 'public', '200.html'))
-  }, 120_000)
+    expect(broken.status).not.toBe(0)
+    expect(broken.log).toContain('broken HTML after prerender')
+    expect(broken.log).toContain(join(outs[1]!, 'public', '200.html'))
+  })
 })
