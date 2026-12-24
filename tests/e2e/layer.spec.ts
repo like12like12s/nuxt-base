@@ -43,6 +43,9 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   expect(body).not.toBe('rgba(0, 0, 0, 0)')
   expect(body).not.toBe('rgb(255, 255, 255)')
 
+  // apps write small text in text-faint, so the token itself has to pass WCAG 1.4.3 (t5347)
+  expect(await contrastOnPage(page.getByRole('heading', { name: 'Tokens' })), 'text-faint').toBeGreaterThanOrEqual(4.5)
+
   // head defaults (SPA → applied client-side by useSiteHead)
   await expect(page).toHaveTitle('nuxt-base playground')
   expect(await page.locator('html').getAttribute('class')).toContain('dark')

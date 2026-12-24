@@ -23,7 +23,7 @@
   --color-fg: var(--color-zinc-100);
   --color-fg-2: var(--color-zinc-300);
   --color-muted: var(--color-zinc-400);
-  --color-faint: var(--color-zinc-500);
+  --color-faint: var(--color-zinc-400);        /* same colour as muted: zinc-500 is 4.12:1 on bg, under AA for small text (t5347) */
   --color-accent: var(--color-emerald-700);     /* emerald-700 on zinc-100 = 4.99:1 AA */
   --color-accent-hover: var(--color-emerald-800);
   --color-accent-fg: var(--color-zinc-100);
