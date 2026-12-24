@@ -9,6 +9,7 @@ export async function e2ePort(env = process.env, { pid = process.pid, probe = is
   const pinned = Number(env.NB_E2E_PORT)
   if (pinned) return pinned
   const port = await portBlocks({ base: 61000 + (pid % 4000), size: 1, probe }).next()
+    .catch((e) => { throw new Error('e2e: no free port found from 61000 up — set NB_E2E_PORT', { cause: e }) })
   env.NB_E2E_PORT = String(port)
   return port
 }

@@ -124,7 +124,7 @@ describe('lock — races between processes', () => {
     return { holders: holders.length, overlapping: churnMs ? witnessed : Math.max(byTime, witnessed), left: readdirSync(dir).filter((f) => !f.startsWith('holders.log')) }
   }
 
-  it('a stale lock (dead owner) is taken over by exactly one of 12 simultaneous starts', async () => {
+  it('a stale lock (dead owner) is taken over by one of 12 simultaneous starts — never two at once', async () => {
     const stale = JSON.stringify({ pid: DEAD_PID, host: hostname(), startedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 600_000).toISOString() })
     const rounds = []
     for (let i = 0; i < 6; i++) rounds.push(await round((dir) => writeFileSync(join(dir, 'race.lock'), stale)))
@@ -136,7 +136,7 @@ describe('lock — races between processes', () => {
     expect(rounds.flatMap((r) => r.left)).toEqual([]) // the stale lock, the winner's lock and every temp file are gone
   }, 60_000)
 
-  it('with no lock at all, exactly one of 12 simultaneous starts runs', async () => {
+  it('with no lock at all, one of 12 simultaneous starts runs — never two at once', async () => {
     const rounds = []
     for (let i = 0; i < 4; i++) rounds.push(await round(() => undefined))
     expect(rounds.map((r) => r.overlapping)).toEqual([0, 0, 0, 0])
