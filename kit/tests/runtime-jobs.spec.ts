@@ -129,9 +129,10 @@ describe('lock — races between processes', () => {
     const rounds = []
     for (let i = 0; i < 6; i++) rounds.push(await round((dir) => writeFileSync(join(dir, 'race.lock'), stale)))
     // What must never happen: two holders at the same time. (A child that started late may take the lock after the
-    // first holder released it — that is a second run, not an overlap — so the count alone is not the assertion.)
+    // first holder released it — that is a second run, not an overlap — so the count has no upper bound: on a loaded
+    // host four late children ran one after the other, t5504.)
     expect(rounds.map((r) => r.overlapping)).toEqual([0, 0, 0, 0, 0, 0])
-    expect(rounds.every((r) => r.holders >= 1 && r.holders <= 2), JSON.stringify(rounds.map((r) => r.holders))).toBe(true)
+    expect(rounds.every((r) => r.holders >= 1), JSON.stringify(rounds.map((r) => r.holders))).toBe(true)
     expect(rounds.flatMap((r) => r.left)).toEqual([]) // the stale lock, the winner's lock and every temp file are gone
   }, 60_000)
 
@@ -139,7 +140,7 @@ describe('lock — races between processes', () => {
     const rounds = []
     for (let i = 0; i < 4; i++) rounds.push(await round(() => undefined))
     expect(rounds.map((r) => r.overlapping)).toEqual([0, 0, 0, 0])
-    expect(rounds.every((r) => r.holders >= 1 && r.holders <= 2), JSON.stringify(rounds.map((r) => r.holders))).toBe(true)
+    expect(rounds.every((r) => r.holders >= 1), JSON.stringify(rounds.map((r) => r.holders))).toBe(true)
     expect(rounds.flatMap((r) => r.left)).toEqual([])
   }, 60_000)
 
@@ -153,7 +154,7 @@ describe('lock — races between processes', () => {
     const rounds = []
     for (const generation of [1, 3, 3, 7, 7, 12, 12, 40]) rounds.push(await round((dir) => writeFileSync(join(dir, `race.lock.${generation}`), stale), 16))
     expect(rounds.map((r) => r.overlapping)).toEqual([0, 0, 0, 0, 0, 0, 0, 0])
-    expect(rounds.every((r) => r.holders >= 1 && r.holders <= 2), JSON.stringify(rounds.map((r) => r.holders))).toBe(true)
+    expect(rounds.every((r) => r.holders >= 1), JSON.stringify(rounds.map((r) => r.holders))).toBe(true)
     expect(rounds.flatMap((r) => r.left)).toEqual([])
   }, 120_000)
 
