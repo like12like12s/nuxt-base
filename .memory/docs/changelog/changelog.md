@@ -5,6 +5,7 @@ description: Change history of nuxt-base (newest first)
 # nuxt-base — Changelog
 
 ### t5109 — `EmptyState`: the hint line is readable (zinc-500 -> zinc-400)
+- Released in **v0.5.22**, together with the layer side of web-shared 0.2.0 (t5088).
 - 12px text in zinc-500 on zinc-950 is 4.12:1, below WCAG 1.4.3 (4.5:1); found on remind (t4990).
 - Test: `layer.spec.ts` (@smoke) measures title, description and hint on the built playground (red before: 4.12). Not caught earlier because the playground never rendered a `hint` and nothing measured text contrast.
 - Sweep of every `.vue` and kit template: the error page's big status code was zinc-700 (about 1.9:1, large text needs 3:1), now zinc-500 and measured in the same spec. The other `text-zinc-500/600` are icons.
