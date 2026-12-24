@@ -7,8 +7,8 @@ function watchErrors(page: Page) {
   return errors
 }
 
-/** WCAG contrast of an element's text on the body background (opaque colours, no surface in between). Painted on a canvas because Tailwind colours compute to oklch(). */
-function contrastOnPage(el: Locator) {
+/** WCAG contrast of an element's text on the nearest background behind it (opaque colours only). Painted on a canvas because Tailwind colours compute to oklch(). */
+function textContrast(el: Locator) {
   return el.evaluate((node) => {
     const ctx = document.createElement('canvas').getContext('2d')!
     const luminance = (color: string) => {
@@ -20,7 +20,9 @@ function contrastOnPage(el: Locator) {
       }) as [number, number, number]
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
-    const bg = luminance(getComputedStyle(document.body).backgroundColor)
+    let behind: Element = node
+    while (behind !== document.body && getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)') behind = behind.parentElement!
+    const bg = luminance(getComputedStyle(behind).backgroundColor)
     const fg = luminance(getComputedStyle(node).color)
     return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
   })
@@ -44,7 +46,13 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   expect(body).not.toBe('rgb(255, 255, 255)')
 
   // apps write small text in text-faint, so the token itself has to pass WCAG 1.4.3 (t5347)
-  expect(await contrastOnPage(page.getByRole('heading', { name: 'Tokens' })), 'text-faint').toBeGreaterThanOrEqual(4.5)
+  expect(await textContrast(page.getByRole('heading', { name: 'Tokens' })), 'text-faint').toBeGreaterThanOrEqual(4.5)
+  // error messages in apps are small text-danger on any of the three surfaces; bg-danger stays the dark fill (t5490)
+  for (const text of ['on bg', 'on surface', 'on surface-2']) {
+    expect(await textContrast(page.getByTestId('danger-text').getByText(text, { exact: true })), `text-danger ${text}`).toBeGreaterThanOrEqual(4.5)
+  }
+  const dangerFill = await page.getByRole('button', { name: 'Danger', exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor)
+  await expect(page.getByTestId('swatch-danger')).toHaveCSS('background-color', dangerFill)
 
   // head defaults (SPA → applied client-side by useSiteHead)
   await expect(page).toHaveTitle('nuxt-base playground')
@@ -68,7 +76,7 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   await expect(page.getByTestId('async')).toContainText('ยังไม่มีรายการ')
   // WCAG 1.4.3: every line of the empty state is small text, >= 4.5:1; it sits straight on the page background here (t5109)
   for (const text of ['ยังไม่มีรายการ', 'เริ่มด้วยการเพิ่มรายการแรก', 'กด N เพื่อเพิ่มรายการ']) {
-    expect(await contrastOnPage(page.getByTestId('async').getByText(text, { exact: true })), text).toBeGreaterThanOrEqual(4.5)
+    expect(await textContrast(page.getByTestId('async').getByText(text, { exact: true })), text).toBeGreaterThanOrEqual(4.5)
   }
 
   // t3729: the cards' skeleton is the real component with placeholder rows - nothing below moves when the data lands
@@ -161,7 +169,7 @@ test('error page from the layer renders for unknown routes', { tag: ['@smoke'] }
   await expect(page.getByRole('heading', { name: 'ไม่พบหน้านี้' })).toBeVisible()
   await expect(page.getByText('404')).toBeVisible()
   // large text: >= 3:1 (WCAG 1.4.3)
-  expect(await contrastOnPage(page.getByText('404', { exact: true }))).toBeGreaterThanOrEqual(3)
+  expect(await textContrast(page.getByText('404', { exact: true }))).toBeGreaterThanOrEqual(3)
   await page.getByRole('button', { name: 'กลับหน้าแรก' }).click()
   await expect(page.getByTestId('title')).toBeVisible()
   expect(errors.filter((e) => !e.includes('404') && !e.includes('NUXT_E1005'))).toEqual([])

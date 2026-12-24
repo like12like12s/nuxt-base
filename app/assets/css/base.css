@@ -13,7 +13,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Design tokens — semantic names on top of the Tailwind zinc/emerald scale (UI standard v1, dark zinc default).
- * Utilities: bg-bg, bg-surface, bg-surface-2, text-fg, text-muted, text-faint, border-line, bg-accent, text-accent-fg … */
+ * Utilities: bg-bg, bg-surface, bg-surface-2, text-fg, text-muted, text-faint, border-line, bg-accent, text-accent-fg, bg-danger, text-danger … */
 @theme {
   --color-bg: var(--color-zinc-950);
   --color-surface: var(--color-zinc-900);
@@ -29,6 +29,7 @@
   --color-accent-fg: var(--color-zinc-100);
   --color-danger: var(--color-red-700);
   --color-danger-fg: var(--color-zinc-100);
+  --text-color-danger: var(--color-red-400);    /* text-danger only (Tailwind reads --text-color-* first): red-700 is a background, about 3:1 as text on bg (t5490) */
   --color-ring: var(--color-emerald-600);
   --radius-ui: 0.5rem;        /* rounded-ui — buttons, inputs, cards */
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", "Noto Sans", sans-serif;

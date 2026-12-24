@@ -25,6 +25,13 @@ describe('token override path (README "Tokens")', () => {
     expect(out).toMatch(/:root,\s*:host\s*\{[^}]*--color-bg:/)
   })
 
+  it('text-danger and bg-danger read separate tokens: a fill dark enough behind text is too dark as text (t5490)', async () => {
+    const out = await build(readFileSync(join(cssDir, 'base.css'), 'utf8'), ['bg-danger', 'text-danger', 'text-danger-fg'])
+    expect(out).toMatch(/\.bg-danger\s*\{[^}]*background-color:\s*var\(--color-danger\)/)
+    expect(out).toMatch(/\.text-danger\s*\{[^}]*color:\s*var\(--text-color-danger\)/)
+    expect(out).toMatch(/\.text-danger-fg\s*\{[^}]*color:\s*var\(--color-danger-fg\)/)
+  })
+
   it('an @theme block in a consumer css that only @references tailwindcss emits nothing', async () => {
     const out = await build('@reference "tailwindcss";\n@theme { --color-bg: #ff0000; }\n', ['bg-bg'])
     expect(out).not.toContain('#ff0000')

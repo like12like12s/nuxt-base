@@ -23,7 +23,8 @@ text (primary)        text-fg                     headings, body
 text (secondary)      text-fg-2                   descriptions
 text (muted)          text-muted / text-faint     hints, placeholders, labels
 accent                bg-accent text-accent-fg    primary action, active state
-danger                bg-danger                   errors, destructive actions
+danger (fill)         bg-danger text-danger-fg    destructive actions
+danger (text)         text-danger                 error messages
 ```
 
 ## 3. Typography

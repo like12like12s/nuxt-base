@@ -44,10 +44,11 @@ declares `nuxt` as a peer from the next release on, until then reinstall without
 ## What you get
 
 - **Tokens** (`app/assets/css/base.css`, `@theme`): `bg-bg bg-surface bg-surface-2 border-line text-fg text-fg-2 text-muted
-  text-faint bg-accent text-accent-fg bg-danger rounded-ui` — zinc dark default (UI standard v1). `dark:` is class-driven
+  text-faint bg-accent text-accent-fg bg-danger text-danger rounded-ui` — zinc dark default (UI standard v1). `dark:` is class-driven
   (`html.dark`). Scrollbar/focus/reduced-motion base styles included. External sites re-skin by overriding the CSS
   variables in their own css (nuxt.config `css`): `:root { --color-bg: …; --color-accent: … }` — the layer's utilities
-  read the tokens through `var()`, and an unlayered `:root` beats the layer's `@layer theme`. Do **not** use an
+  read the tokens through `var()`, and an unlayered `:root` beats the layer's `@layer theme`. `text-danger` (error text,
+  red-400) has its own variable, `--text-color-danger`; `--color-danger` (red-700) is the fill behind text. Do **not** use an
   `@theme { … }` block for this: utilities compile only in the layer's `base.css`, so an `@theme` in a css that just
   `@reference`s tailwindcss is dropped silently. A brand-new token name (new utility) needs a layer change, not app css
   (`tests/unit/theme-override.spec.ts`).

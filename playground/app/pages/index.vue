@@ -12,7 +12,12 @@
         <div class="h-8 w-8 rounded-ui bg-surface" />
         <div class="h-8 w-8 rounded-ui bg-surface-2" />
         <div class="h-8 w-8 rounded-ui bg-accent" data-test="swatch-accent" />
-        <div class="h-8 w-8 rounded-ui bg-danger" />
+        <div class="h-8 w-8 rounded-ui bg-danger" data-test="swatch-danger" />
+      </div>
+      <div class="flex gap-2 text-xs text-danger" data-test="danger-text">
+        <p>on bg</p>
+        <p class="bg-surface">on surface</p>
+        <p class="bg-surface-2">on surface-2</p>
       </div>
     </section>
 
