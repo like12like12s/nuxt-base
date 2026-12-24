@@ -51,6 +51,9 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   for (const text of ['on bg', 'on surface', 'on surface-2']) {
     expect(await textContrast(page.getByTestId('danger-text').getByText(text, { exact: true })), `text-danger ${text}`).toBeGreaterThanOrEqual(4.5)
   }
+  // three different surfaces, else a missing bg-surface would measure the page background three times
+  const surfaces = await page.getByTestId('danger-text').locator('p').evaluateAll(els => els.map(el => getComputedStyle(el).backgroundColor))
+  expect(new Set(surfaces).size).toBe(3)
   const dangerFill = await page.getByRole('button', { name: 'Danger', exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor)
   await expect(page.getByTestId('swatch-danger')).toHaveCSS('background-color', dangerFill)
 

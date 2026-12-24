@@ -48,7 +48,8 @@ declares `nuxt` as a peer from the next release on, until then reinstall without
   (`html.dark`). Scrollbar/focus/reduced-motion base styles included. External sites re-skin by overriding the CSS
   variables in their own css (nuxt.config `css`): `:root { --color-bg: …; --color-accent: … }` — the layer's utilities
   read the tokens through `var()`, and an unlayered `:root` beats the layer's `@layer theme`. `text-danger` (error text,
-  red-400) has its own variable, `--text-color-danger`; `--color-danger` (red-700) is the fill behind text. Do **not** use an
+  red-400) has its own variable, `--text-color-danger`; `--color-danger` (red-700) is the fill behind text. A light theme
+  must set `--text-color-danger` as well (red-400 on white is 2.89:1). Do **not** use an
   `@theme { … }` block for this: utilities compile only in the layer's `base.css`, so an `@theme` in a css that just
   `@reference`s tailwindcss is dropped silently. A brand-new token name (new utility) needs a layer change, not app css
   (`tests/unit/theme-override.spec.ts`).
