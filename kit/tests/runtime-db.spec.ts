@@ -743,7 +743,7 @@ describe('db commands', () => {
       const dir = join(dirname(file), 'backups')
       mkdirSync(dir)
       const name = (day: number) => `${basename(file)}.202001${day}T000000000Z.bak`
-      for (const day of days) writeFileSync(join(dir, name(day)), '')
+      for (const day of days) writeFileSync(join(dir, name(day)), 'backup')
       return { database, dir, name, left: () => readdirSync(dir).sort() }
     }
 
@@ -765,7 +765,7 @@ describe('db commands', () => {
       }
     })
 
-    it('migrate up, down and predeploy keep the newest n, the one just taken included; other commands delete nothing', async () => {
+    it('migrate up and predeploy keep the newest n, the one just taken included; other commands, down too, delete nothing', async () => {
       const { database, name, left } = await setup([10, 11, 12])
       const { run, lines } = cli(database, { DB_BACKUPS_KEEP: '2', DB_MIGRATE_ON_DEPLOY: '1' })
       for (const other of [['migrate', 'status'], ['check'], ['nope']]) await run(...other)
@@ -775,10 +775,32 @@ describe('db commands', () => {
       expect(left()[0]).toBe(name(12))
       expect(lines.slice(-3)).toEqual(['backups: keeping the newest 2', `backup removed: ${name(10)}`, `backup removed: ${name(11)}`])
       expect(await run('migrate', 'down')).toBe(0)
-      expect(left()).toHaveLength(2)
-      expect(left()).not.toContain(name(12))
+      expect(left()).toHaveLength(3)
+      expect(left()).toContain(name(12))
       expect(await run('predeploy')).toBe(0)
       expect(left()).toHaveLength(2)
+      expect(left()).not.toContain(name(12))
+    })
+
+    it('a failed backup leaves no file, and an empty leftover of an older kit takes no place in the count', async () => {
+      const { database, dir, name, left } = await setup([10])
+      const failAfterWrite = (damage: (file: string) => void) => ({
+        ...database,
+        db: database.db.withPlugin({
+          transformQuery: ({ node }) => node,
+          transformResult: async ({ result }) => {
+            for (const file of readdirSync(dir).filter((f) => f.endsWith('.partial'))) damage(join(dir, file))
+            return result
+          },
+        }),
+      })
+      await expect(backupSqlite(failAfterWrite((file) => writeFileSync(file, 'x'.repeat(8192))), now())).rejects.toThrow(/backup verification failed/)
+      await expect(backupSqlite(failAfterWrite(() => { throw new Error('disk is full') }), now())).rejects.toThrow('backup failed: disk is full')
+      expect(left()).toEqual([name(10)])
+
+      for (const day of [11, 12]) writeFileSync(join(dir, name(day)), '')
+      expect(await cli(database, { DB_BACKUPS_KEEP: '1' }).run('migrate', 'up', '--no-backup')).toBe(0)
+      expect(left()).toContain(name(10))
     })
 
     it('a failed migration or a failed check deletes nothing', async () => {

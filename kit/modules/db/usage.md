@@ -33,9 +33,10 @@ npm run db:check                # exit 0 only when database == code (what /healt
   the backup was taken another way. Register the database with your backup job (`scaffold new --json` lists it under
   `backup`).
   - Retention (SQLite): every backup is kept until you set `DB_BACKUPS_KEEP=<n>` in the environment of the db commands
-    (the container's `.env`). Then each successful `migrate up|down` and `predeploy` keeps the newest n backups of this
+    (the container's `.env`). Then each successful `migrate up` and `predeploy` keeps the newest n backups of this
     database file and deletes the older ones for good, logging each name. Empty or `0` = keep all; a value that is not a
-    whole number deletes nothing and says so. A copy that must stay: rename it or move it out of `data/backups/`. An app
+    whole number deletes nothing and says so. `migrate down` deletes nothing, but its own backup counts at the next `up` or
+    deploy: do not set a very small number, and move the backup from before a bad release away before you go on. A copy that must stay: rename it or move it out of `data/backups/`. An app
     with its own settings store passes `backupsKeep: () => number` to `runDbCli` instead. MySQL: your dump command owns its files.
 - In a built image: `node dist/db/cli.js check|migrate up|seed|predeploy`.
 - Container deploy: the compose file has a one-shot `db-check` service (`node dist/db/cli.js predeploy`) that the API

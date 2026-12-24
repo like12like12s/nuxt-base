@@ -3,7 +3,7 @@
 //
 // Migrations: one ordered set (name -> { up, down }) that runs on SQLite and MySQL, plus the question every deploy and
 // every readiness probe asks — "does the database have exactly the schema this build was written for?".
-import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { sql, type Kysely } from 'kysely'
@@ -120,6 +120,8 @@ export function verifySqliteFile(file: string): void {
  * so it is correct while other connections read or write (a file copy is not: a reader holds the WAL checkpoint back
  * and the copy misses pages). Returns the copy's path, or null when there is nothing to copy. Throws BackupError when
  * the copy cannot be written or does not verify — the caller must not migrate then. An existing file is never replaced.
+ * The copy is written as <name>.partial and gets its .bak name only once verified: a leftover of a full disk or a
+ * killed process must not count as a backup, or retention would delete good ones in its favour.
  */
 export async function backupSqlite(database: Database<any>, stamp: string): Promise<string | null> {
   if (database.target.dialect !== 'sqlite' || isMemory(database.target) || !existsSync(database.target.file)) return null
@@ -128,12 +130,19 @@ export async function backupSqlite(database: Database<any>, stamp: string): Prom
   let copy = `${base}.bak`
   try {
     mkdirSync(dir, { recursive: true })
-    for (let n = 1; existsSync(copy); n++) copy = `${base}-${n}.bak`
-    await sql`VACUUM INTO ${sql.lit(copy)}`.execute(database.db)
+    for (let n = 1; existsSync(copy) || existsSync(`${copy}.partial`); n++) copy = `${base}-${n}.bak`
+    await sql`VACUUM INTO ${sql.lit(`${copy}.partial`)}`.execute(database.db)
+    verifySqliteFile(`${copy}.partial`)
+    renameSync(`${copy}.partial`, copy)
   } catch (error) {
+    try {
+      rmSync(`${copy}.partial`, { force: true })
+    } catch {
+      // The reason the backup failed is what the caller needs; the leftover does not count as a backup.
+    }
+    if (error instanceof BackupError) throw error
     throw new BackupError(`backup failed: ${error instanceof Error ? error.message : String(error)}`, error)
   }
-  verifySqliteFile(copy)
   return copy
 }
 
@@ -164,7 +173,9 @@ export function pruneBackups(database: Database<any>, keep: number, out: (line: 
   const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
   try {
     if (!existsSync(dir)) return // no backup was ever taken
-    const old = backupsToPrune(readdirSync(dir), basename(database.target.file), keep)
+    // Older kits left an empty .bak behind when a backup failed: it holds nothing, so it takes no place in the count.
+    const backups = readdirSync(dir).filter((name) => statSync(join(dir, name), { throwIfNoEntry: false })?.size)
+    const old = backupsToPrune(backups, basename(database.target.file), keep)
     if (old.length) out(`backups: keeping the newest ${keep}`)
     for (const name of old) {
       try {

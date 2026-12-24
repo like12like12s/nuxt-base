@@ -5,9 +5,11 @@ description: Change history of nuxt-base (newest first)
 # nuxt-base — Changelog
 
 ### t5487 — kit db: a limit for the pre-migration SQLite backups (`DB_BACKUPS_KEEP`)
-- `backupSqlite` wrote one `.bak` per migration and nothing removed any. `runDbCli` now keeps the newest n after a successful `migrate up|down`
-  or `predeploy`; unset or 0 = keep all (default unchanged, the owner chooses). A value that is not a whole number deletes nothing.
+- `backupSqlite` wrote one `.bak` per migration and nothing removed any. `runDbCli` now keeps the newest n after a successful `migrate up`
+  or `predeploy` (not after `down`); unset or 0 = keep all (default unchanged, the owner chooses). A value that is not a whole number deletes nothing.
 - `backupsKeep: () => number` on `runDbCli` is for an app that holds the number in its own settings (remind, which pruned in app code since t5393).
+- Blind review (2 findings, fixed): a failed backup left a `.bak` that counted as one of the newest and pushed out a good one; the copy is now
+  written as `.bak.partial`, verified, then renamed, and empty old leftovers are not counted. `down` no longer prunes.
 - Only names the kit gave to this database file count, so two databases may share a folder.
 
 ### t5490 — `text-danger` is readable (red-700 -> red-400), `bg-danger` unchanged

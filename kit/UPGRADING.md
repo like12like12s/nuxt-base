@@ -21,7 +21,8 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
 ## 0.5.25 -> next
 
 - `docker/env.example`, `api/.env.example` and the deployed `.env` of an app on SQLite (t5487): optional `DB_BACKUPS_KEEP=<n>` keeps the
-  newest n pre-migration backups and deletes older ones after a successful `migrate up|down` or `predeploy`. Unset = every backup is kept, as before.
+  newest n pre-migration backups and deletes older ones after a successful `migrate up` or `predeploy`. Unset = every backup is kept, as before.
+  Before setting it, delete `.bak` files left by a backup that failed (exit 3, e.g. disk full): a non-empty one counts as a backup.
 - `src/db/cli.ts` of an app that prunes these backups in its own code (t5487): pass `backupsKeep: () => <number>` to `runDbCli` and remove that code.
   Only backups named after the current database file count: delete the ones of a file that was renamed by hand.
 

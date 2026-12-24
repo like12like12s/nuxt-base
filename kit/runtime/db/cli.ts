@@ -14,7 +14,8 @@
 // dump hook) must succeed; without one the migration is refused unless --no-backup / DB_MIGRATE_NO_BACKUP=1 says the
 // backup was taken some other way. A database that has never been migrated holds nothing to back up.
 // SQLite backups pile up unless the owner sets a limit: DB_BACKUPS_KEEP=<n> keeps the newest n and deletes older ones
-// after a migrate up/down or predeploy that succeeded (after a failure every copy may be needed). Empty / 0 = keep all.
+// after a migrate up or predeploy that succeeded. Not after a failure or a `down`: whoever steps back may need every
+// copy. Empty / 0 = keep all.
 // Exit codes: 0 ok · 1 failed / not in sync · 2 usage · 3 refused (no backup).
 import { spawnSync } from 'node:child_process'
 import { now } from './clock.js'
@@ -181,7 +182,6 @@ export async function runDbCli(argv: readonly string[], deps: DbCliDeps): Promis
       const results = await migrateDown(db, deps.migrations)
       for (const r of results) out(`down ${r.migrationName}  ${r.status}`)
       if (!results.length) out('nothing to revert')
-      prune()
       return 0
     }
     const code = await up()
