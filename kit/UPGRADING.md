@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.25 -> next
+## 0.5.25 -> 0.5.26
 
 - `docker/env.example`, `api/.env.example` and the deployed `.env` of an app on SQLite (t5487): optional `DB_BACKUPS_KEEP=<n>` keeps the
   newest n pre-migration backups and deletes older ones after a successful `migrate up` or `predeploy`. Unset = every backup is kept, as before.
