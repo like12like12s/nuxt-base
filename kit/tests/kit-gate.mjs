@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { combos } from './combos.mjs'
 import { defaultBase, ephemeralRange, portBlocks } from './ports.mjs'
+import { pollOk } from './wait-for.mjs'
 
 const KIT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = resolve(KIT, '..')
@@ -180,19 +181,7 @@ function run(log, cmd, args, { cwd, timeout = 300_000, extraEnv = {}, expect = 0
   })
 }
 
-async function waitFor(url, ms = 20_000) {
-  const end = Date.now() + ms
-  let last = 'no answer'
-  while (Date.now() < end) {
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(2000) })
-      if (res.ok) return res
-      last = `HTTP ${res.status}`
-    } catch (e) { last = e.message }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  throw new StepError(`${url} did not answer 2xx within ${ms / 1000}s (${last})`)
-}
+const waitFor = (url, ms) => pollOk(url, { ms }).catch((e) => { throw new StepError(e.message) })
 
 // Start a server, run `probe`, stop it with SIGTERM and report how it exited.
 async function withServer(log, cmd, args, { cwd, extraEnv, ...opts }, probe) {
