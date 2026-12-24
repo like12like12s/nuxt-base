@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.22 -> next
+## 0.5.22 -> 0.5.23
 
 - `tests/kit/` of a UI app with the testkit module (t5089) gets three new locked files: `layout-shift.ts`, `layout-lint.ts`, `layout-sweep.ts`
   (each file's header says what it checks and how to call it). Nothing calls them until a spec does.

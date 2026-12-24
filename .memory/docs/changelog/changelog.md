@@ -5,6 +5,7 @@ description: Change history of nuxt-base (newest first)
 # nuxt-base — Changelog
 
 ### t5089 — web-shared 0.3.0 (batch 2): live channel, poll, net, SSE reader, clipboard, markdown; layout helpers in the testkit
+- Released as **web-shared-v0.3.0** and, for the layer side (auto-imports, `Markdown.vue`, testkit), **v0.5.23**.
 - New modules in `packages/web-shared`, moved from agent-remote (poll, net, clipboard, markdown) and pilot (`sse`), plus `liveChannel` (one EventSource wrapper for what jot, lens, roomfit and pulse each wrote by hand) and `useCopyFeedback`. `vue` is now an optional peer so a React app can take the plain modules.
 - **Security**: `Markdown.vue` renders through the shared renderer. Its link rule took any scheme, so `[x](javascript:…)` was a live link in every layer app that shows markdown somebody else wrote. Covered by the playground e2e and the package's hostile-input specs. Not caught earlier: the component had no hostile-input test.
 - Fixed while moving (all from agent-remote's renderer): a task item `- [ ]` drew as checked, every top-level list item got its own list, a one-dash table separator was not read as a header row, `2 * 3 * 4` became italic.
