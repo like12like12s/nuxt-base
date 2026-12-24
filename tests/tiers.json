@@ -7,7 +7,9 @@
     "server/**": ["tests/e2e/layer.spec.ts"],
     "public/**": ["tests/e2e/layer.spec.ts"],
     "packages/web-shared/**": ["tests/e2e/web-shared.spec.ts"],
-    "playground/app/pages/composer.vue": ["tests/e2e/web-shared.spec.ts"]
+    "playground/app/pages/composer.vue": ["tests/e2e/web-shared.spec.ts"],
+    "playground/app/pages/live.vue": ["tests/e2e/web-shared.spec.ts"],
+    "app/components/Markdown.vue": ["tests/e2e/layer.spec.ts", "tests/e2e/web-shared.spec.ts"]
   },
   "fullOn": ["kit/**"]
 }

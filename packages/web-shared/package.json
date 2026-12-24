@@ -1,7 +1,7 @@
 {
   "name": "@like12like12s/web-shared",
-  "version": "0.2.0",
-  "description": "Framework-light browser code shared by our web apps (Vite or Nuxt): mobile keyboard / safe area / zoom lock, chat composer rules, drafts, paste and image downscale.",
+  "version": "0.3.0",
+  "description": "Framework-light browser code shared by our web apps (Vite or Nuxt): mobile keyboard / safe area / zoom lock, chat composer rules, drafts, paste and image downscale, live channel, polling, clipboard, markdown.",
   "type": "module",
   "private": true,
   "sideEffects": false,
@@ -14,6 +14,11 @@
   },
   "files": ["dist", "README.md"],
   "peerDependencies": {
+    "@playwright/test": "^1.50.0",
     "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": { "optional": true },
+    "vue": { "optional": true }
   }
 }

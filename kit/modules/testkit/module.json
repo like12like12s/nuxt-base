@@ -1,7 +1,7 @@
 {
   "name": "testkit",
   "status": "ready",
-  "description": "Test kit: deterministic factories (fixed seed, clock, ids), a throwaway test DB per test file (SQLite temp file / MySQL test_* schema), in-process app client, playwright helpers (error capture, API stub). Comes with api / db.",
+  "description": "Test kit: deterministic factories (fixed seed, clock, ids), a throwaway test DB per test file (SQLite temp file / MySQL test_* schema), in-process app client, playwright helpers (error capture, API stub, layout shift / lint / sweep). Comes with api / db.",
   "kinds": ["nuxt-app", "api", "fullstack"],
   "requires": [],
   "contributes": {
@@ -14,7 +14,12 @@
       "usage": "usage.md"
     },
     "ui": {
-      "locked": [{ "from": "runtime/testing/e2e.ts", "to": "tests/kit/e2e.ts" }],
+      "locked": [
+        { "from": "runtime/testing/e2e.ts", "to": "tests/kit/e2e.ts" },
+        { "from": "runtime/testing/layout-lint.ts", "to": "tests/kit/layout-lint.ts" },
+        { "from": "runtime/testing/layout-shift.ts", "to": "tests/kit/layout-shift.ts" },
+        { "from": "runtime/testing/layout-sweep.ts", "to": "tests/kit/layout-sweep.ts" }
+      ],
       "usage": "usage-ui.md"
     }
   }

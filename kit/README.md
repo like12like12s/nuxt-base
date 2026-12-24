@@ -188,8 +188,8 @@ modules/<name>/         module.json (+ files/, variants/, generators/)   base (a
 playbooks/              add-resource.md · add-page.md · add-job.md — copied into projects (.memory/docs/guides/playbook-*.md)
 presets/deploy/<name>/  preset.json + files/         cf-pages · container · pm2
 runtime/                files copied byte for byte into apps and locked: runtime/<area>/* -> src/kit/<area>/*
-                        (api · db · auth · trace · security · jobs · notify · testing; testing/e2e.ts -> the UI's
-                        tests/kit/, testing/heavy-run-global-setup.mjs -> the UI's scripts/lib/ (from the nuxt-app
+                        (api · db · auth · trace · security · jobs · notify · testing; testing/e2e.ts and
+                        testing/layout-*.ts -> the UI's tests/kit/, testing/heavy-run-global-setup.mjs -> the UI's scripts/lib/ (from the nuxt-app
                         kind), og/og.ts -> the UI's server/kit/, ui/api-error.ts -> the UI's app/utils/),
                         project/gate-ci.mjs -> scripts/
 tests/                  *.spec.ts (unit, in `npm run gate`) · kit-gate.mjs + combos.mjs (`npm run gate:kit`)

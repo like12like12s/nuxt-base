@@ -32,7 +32,7 @@ try {
   const { version } = JSON.parse(readFileSync(join(REPO, PKG, 'package.json'), 'utf8'))
   const tag = `web-shared-v${version}`
   if (!dryRun) {
-    if (run('git', ['status', '--porcelain', '--', PKG])) throw new Error(`${PKG} has uncommitted changes — commit first`)
+    if (run('git', ['status', '--porcelain', '--', PKG, 'kit/runtime/testing'])) throw new Error(`${PKG} or kit/runtime/testing has uncommitted changes — commit first`)
     // a consumer's lockfile pins the tarball's hash: a tag is never moved
     if (run('git', ['tag', '--list', tag]) || run('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`]))
       throw new Error(`${tag} exists — bump the version in ${PKG}/package.json`)
@@ -42,6 +42,8 @@ try {
   run(bin('vitest'), ['run', PKG])
   const root = join(tmp, 'root')
   run(bin('tsc'), ['-p', `${PKG}/tsconfig.json`, '--outDir', join(root, 'dist')])
+  // the kit's Playwright layout helpers, for apps the kit did not generate (one source: kit/runtime/testing)
+  run(bin('tsc'), ['-p', `${PKG}/tsconfig.testing.json`, '--outDir', join(root, 'dist/testing')])
   for (const f of ['package.json', 'README.md']) cpSync(join(REPO, PKG, f), join(root, f))
   // plumbing with an index of its own: the checkout and its index are never touched
   const env = { GIT_INDEX_FILE: join(tmp, 'index') }

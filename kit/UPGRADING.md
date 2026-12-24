@@ -18,6 +18,15 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.22 -> next
+
+- `tests/kit/` of a UI app with the testkit module (t5089) gets three new locked files: `layout-shift.ts`, `layout-lint.ts`, `layout-sweep.ts`
+  (each file's header says what it checks and how to call it). Nothing calls them until a spec does.
+- `<Markdown>` (t5089) now renders through `@like12like12s/web-shared/markdown`. A link whose address is not http, https, mailto, `/path`
+  or `#` shows as plain text; before, `[x](javascript:…)` became a live link. Tables, nested lists, task items and quotes render too.
+- New auto-imports (t5089): `copyText`, `useCopyFeedback`, `createPoll`, `usePoll`, `createLiveChannel`. An app's own composable of the same name wins;
+  remove it when it does the same.
+
 ## 0.5.21 -> 0.5.22
 
 - Nothing to change for the kit. `EmptyState` draws its `hint` in zinc-400 instead of zinc-500 (t5109): 4.12:1 on zinc-950 was below

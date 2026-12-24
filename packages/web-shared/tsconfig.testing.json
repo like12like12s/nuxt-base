@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": "../../kit/runtime/testing", "outDir": "dist/testing" },
+  "include": ["../../kit/runtime/testing/layout-*.ts"]
+}

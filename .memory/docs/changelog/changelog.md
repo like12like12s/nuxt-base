@@ -4,6 +4,13 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5089 — web-shared 0.3.0 (batch 2): live channel, poll, net, SSE reader, clipboard, markdown; layout helpers in the testkit
+- New modules in `packages/web-shared`, moved from agent-remote (poll, net, clipboard, markdown) and pilot (`sse`), plus `liveChannel` (one EventSource wrapper for what jot, lens, roomfit and pulse each wrote by hand) and `useCopyFeedback`. `vue` is now an optional peer so a React app can take the plain modules.
+- **Security**: `Markdown.vue` renders through the shared renderer. Its link rule took any scheme, so `[x](javascript:…)` was a live link in every layer app that shows markdown somebody else wrote. Covered by the playground e2e and the package's hostile-input specs. Not caught earlier: the component had no hostile-input test.
+- Fixed while moving (all from agent-remote's renderer): a task item `- [ ]` drew as checked, every top-level list item got its own list, a one-dash table separator was not read as a header row, `2 * 3 * 4` became italic.
+- testkit: `layout-shift.ts`, `layout-lint.ts`, `layout-sweep.ts` (from agent-remote e2e, its selectors turned into options) → `tests/kit/` of a UI app; the web-shared release also ships them compiled under `testing/`.
+- Playground page `/live` + e2e: a refused stream comes back, a hidden page lets go, copy without a clipboard API, a pushing notice is caught.
+
 ### t5109 — `EmptyState`: the hint line is readable (zinc-500 -> zinc-400)
 - Released in **v0.5.22**, together with the layer side of web-shared 0.2.0 (t5088).
 - 12px text in zinc-500 on zinc-950 is 4.12:1, below WCAG 1.4.3 (4.5:1); found on remind (t4990).

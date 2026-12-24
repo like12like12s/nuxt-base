@@ -1,12 +1,13 @@
 # @like12like12s/web-shared
 
-Browser code our web apps share, without Nuxt: works in any Vite + Vue 3 app. `vue` is the only peer dependency
-(`useComposer` and `drafts` use it; everything else is plain DOM code).
+Browser code our web apps share, without Nuxt: works in any Vite + Vue 3 app. `vue` is an optional
+peer: `useComposer`, `drafts`, `useCopyFeedback`, `usePoll` and `net` need it. An app without Vue (React) imports the plain
+modules by path: `/clipboard`, `/poll`, `/sse`, `/liveChannel`, `/markdown`; never the index, which loads Vue.
 
 ## Install
 
 ```bash
-npm i https://github.com/like12like12s/nuxt-base/archive/refs/tags/web-shared-v0.2.0.tar.gz
+npm i https://github.com/like12like12s/nuxt-base/archive/refs/tags/web-shared-v0.3.0.tar.gz
 ```
 ```ts
 import { installKeyboardInset } from '@like12like12s/web-shared/keyboardInset'   // one module
@@ -50,6 +51,23 @@ function that takes it.
   `stored`, `sent`); an `edit` from another window = `superseded(id)`.
 - **attachments** — `clipboardFilesToAttach(e.clipboardData)` (copied spreadsheet cells paste as text, not as the picture
   the clipboard also carries), `isImageFile`, `downscale(file)`.
+- **liveChannel** — `createLiveChannel({ url, onEvent, events, onOpen(again), onState, poll })` → `start` / `stop` / `restart`:
+  an EventSource that lets go while the page is hidden, comes back when it is shown or the network returns, retries a
+  refused stream (2 s to 16 s) and, given `poll`, polls after 3 failures in a row. `again` = something may have been missed:
+  load the data. The server must resend or the app must reload; the channel does not replay.
+- **sse** — `readSse(url, onEvent, signal, headers)`: a stream over `fetch`, for an endpoint that needs a header (EventSource
+  sends none). One connection, no retry; `parseSseFrames` alone for a body the app reads itself.
+- **poll** — `createPoll(fn, ms, { immediate, backoff })`: no request while the page is hidden, one on return.
+  `kickAllPolls()` runs every started one. **usePoll** — the same, tied to a component.
+- **net** — `createBackSignal()`: `backCount` goes up when the connection may work again (online, page shown). One per app.
+- **clipboard** — `copyText(text)` → did it copy: works without https and inside an open `<dialog>`.
+  **useCopyFeedback** — `{ copied, failed, isCopied(id), copy(text, id?) }` for the button.
+- **markdown** — `renderMarkdown(source, { classes, … })` / `renderMarkdownInline`: small and safe for `v-html` (raw HTML is text,
+  links only http, https, mailto, this origin, `#`). The class strings must be full literals in the app's own code, where its
+  Tailwind finds them. Hooks: `link`, `inlineCode`, `codeBlock`, `refs`. No raw HTML, images or diagrams: use `marked` for those.
+- **testing/** (Playwright; needs `@playwright/test`) — `testing/layout-shift` `expectNoLayoutShift`, `testing/layout-lint`
+  `settledLayoutLint`, `testing/layout-sweep` `settledSweep`, `tooltipChecks`, `tapArea`. Source: `kit/runtime/testing/`; a project the kit made
+  has them in `tests/kit/` and does not import them from here.
 - **storage** — `lsGet` / `lsSet` / `lsDel` that never throw.
 
 ## Change and release

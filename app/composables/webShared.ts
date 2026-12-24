@@ -9,3 +9,8 @@ export { composerKeys, fitComposerBox, useComposerBox } from '../../packages/web
 export { createDrafts } from '../../packages/web-shared/src/drafts'
 export { createDraftUploader, openDraftWindows, shouldApplyRemoteDraft } from '../../packages/web-shared/src/draftSync'
 export { clipboardFilesToAttach, downscale as downscaleImage } from '../../packages/web-shared/src/attachments'
+export { copyText } from '../../packages/web-shared/src/clipboard'
+export { useCopyFeedback } from '../../packages/web-shared/src/useCopyFeedback'
+export { createPoll } from '../../packages/web-shared/src/poll'
+export { usePoll } from '../../packages/web-shared/src/usePoll'
+export { createLiveChannel } from '../../packages/web-shared/src/liveChannel'
