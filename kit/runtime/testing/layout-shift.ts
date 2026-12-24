@@ -16,6 +16,8 @@ import type { Page } from '@playwright/test'
 export interface LayoutShiftOptions {
   /** name -> CSS selector, first match; a list = the first selector that matches anything */
   anchors?: Record<string, string | string[]>
+  /** names in `anchors` that may be off screen; any other one missing fails the check (a typo would prove nothing) */
+  optional?: readonly string[]
   /** the main column's selector(s); default `main` */
   main?: string | string[]
   /** fewer anchors on screen than this = the check proves nothing, so it fails; default 2 */
@@ -81,6 +83,9 @@ export async function expectNoLayoutShift(page: Page, trigger: () => Promise<unk
   const min = opts.minAnchors ?? 2
   const names = await tagAnchors(page, list(opts.main ?? 'main'), Object.entries(opts.anchors ?? {}).map(([n, v]) => [n, list(v)]))
   if (names.length < min) throw new Error(`layout shift: ${names.length} anchor(s) on screen (${names.join(', ')}), ${min} needed`)
+  const tagged = new Set(names.flatMap((n) => n.split('|')))
+  const missing = Object.keys(opts.anchors ?? {}).filter((n) => !tagged.has(n) && !opts.optional?.includes(n))
+  if (missing.length) throw new Error(`layout shift: anchor(s) not on screen: ${missing.join(', ')} (allow it with \`optional\`)`)
   const before = await measure(page)
   await trigger()
   const after = await measure(page)

@@ -7,7 +7,7 @@ modules by path: `/clipboard`, `/poll`, `/sse`, `/liveChannel`, `/markdown`; nev
 ## Install
 
 ```bash
-npm i https://github.com/like12like12s/nuxt-base/archive/refs/tags/web-shared-v0.3.0.tar.gz
+npm i https://github.com/like12like12s/nuxt-base/archive/refs/tags/web-shared-v0.3.1.tar.gz
 ```
 ```ts
 import { installKeyboardInset } from '@like12like12s/web-shared/keyboardInset'   // one module

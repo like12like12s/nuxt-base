@@ -16,7 +16,7 @@ export interface LiveChannelOptions {
   /** The stream counts as up only once this event arrived (it reaches `onEvent` too): a proxy that buffers opens the
    * stream and delivers nothing. Without it such a stream looks up. */
   helloEvent?: string
-  /** no `helloEvent` this long after connecting = a failure */
+  /** no `helloEvent` this long after connecting (or after a drop, while the browser retries) = a failure */
   helloMs?: number
   /** Up. `again` = anything but the first try right after `start()` (it was up before, waited for the page to be shown,
    * or failed first): events may have been missed, load the data once. */
@@ -103,7 +103,7 @@ export function createLiveChannel(opts: LiveChannelOptions): LiveChannel {
       if (gone) {
         drop()
         timer = setTimeout(open, retryMs(fails))
-      }
+      } else if (opts.helloEvent) awaitHello() // the browser's own retry can hang as well, with no event at all
       set('down') // last: the callback may stop the channel, which clears the timer above
     }
     const awaitHello = () => {

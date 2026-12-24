@@ -155,6 +155,21 @@ describe('createLiveChannel', () => {
     expect(poll).toHaveBeenCalledTimes(1)
     expect(log).toEqual([])
   })
+  it('helloEvent: a retry of the browser that hangs without any event is given up', () => {
+    const poll = vi.fn()
+    const { ch } = make({ helloEvent: 'hello', helloMs: 1000, retryMs: () => 1, poll, pollMs: 1e6 })
+    last().open()
+    last().send('hello', '')
+    last().fail(false) // dropped; the browser reconnects, the proxy holds the headers back
+    expect(ch.state()).toBe('down')
+    vi.advanceTimersByTime(1000)
+    vi.advanceTimersByTime(1)
+    expect(FakeSource.all.length).toBe(2)
+    expect(openCount()).toBe(1)
+    vi.advanceTimersByTime(1000)
+    expect(ch.state()).toBe('polling')
+    expect(poll).toHaveBeenCalledTimes(1)
+  })
   it('helloEvent in time: the wait is over for good', () => {
     const { ch } = make({ helloEvent: 'hello', helloMs: 1000 })
     last().open()

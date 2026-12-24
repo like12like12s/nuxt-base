@@ -1,6 +1,6 @@
 {
   "name": "@like12like12s/web-shared",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Framework-light browser code shared by our web apps (Vite or Nuxt): mobile keyboard / safe area / zoom lock, chat composer rules, drafts, paste and image downscale, live channel, polling, clipboard, markdown.",
   "type": "module",
   "private": true,

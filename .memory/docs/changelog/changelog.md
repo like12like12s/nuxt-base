@@ -4,6 +4,10 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5089 — web-shared 0.3.1: second blind review (consumers + fixes), 7 findings
+- `liveChannel` with `helloEvent`: after a drop, the browser's own retry can hang without any event (a proxy that holds the headers back); the hello limit now covers that wait too, so it reaches the fallback. Unit test replays it. Only jot uses `helloEvent`.
+- `layout-shift.ts`: an anchor the caller named that is not on screen fails the check (a typo used to pass unmeasured); `optional: [names]` allows it. A consumer that lists anchors which are only sometimes shown must add `optional` when it upgrades (agent-remote: `header`, `composer`).
+
 ### t5089 — web-shared 0.3.0 (batch 2): live channel, poll, net, SSE reader, clipboard, markdown; layout helpers in the testkit
 - Released as **web-shared-v0.3.0** and, for the layer side (auto-imports, `Markdown.vue`, testkit), **v0.5.23**.
 - New modules in `packages/web-shared`, moved from agent-remote (poll, net, clipboard, markdown) and pilot (`sse`), plus `liveChannel` (one EventSource wrapper for what jot, lens, roomfit and pulse each wrote by hand) and `useCopyFeedback`. `vue` is now an optional peer so a React app can take the plain modules.

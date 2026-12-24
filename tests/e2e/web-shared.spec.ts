@@ -106,6 +106,9 @@ test('layout helpers: a floating notice passes, a pushing one is named; lint and
   await expectNoLayoutShift(page, () => page.getByTestId('notice-float').click(), opts)
   await expect(expectNoLayoutShift(page, () => page.getByTestId('notice-push').click(), opts)).rejects.toThrow(/copy\.y moved/)
   await expect(expectNoLayoutShift(page, async () => {}, { ...opts, minAnchors: 9 })).rejects.toThrow('9 needed')
+  const typo = { anchors: { ...opts.anchors, form: '#no-such' } }
+  await expect(expectNoLayoutShift(page, async () => {}, typo)).rejects.toThrow('not on screen: form')
+  await expectNoLayoutShift(page, async () => {}, { ...typo, optional: ['form'] })
 
   // scrolling to a trigger below the fold is no shift
   await page.evaluate(() => { document.querySelector('main')!.style.paddingBottom = '3000px' })
