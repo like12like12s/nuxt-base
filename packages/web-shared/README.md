@@ -62,6 +62,9 @@ function that takes it.
 - **net** — `createBackSignal()`: `backCount` goes up when the connection may work again (online, page shown). One per app.
 - **clipboard** — `copyText(text)` → did it copy: works without https and inside an open `<dialog>`.
   **useCopyFeedback** — `{ copied, failed, isCopied(id), copy(text, id?) }` for the button.
+  Not moved yet: bare `navigator.clipboard.writeText` in affiliate-video (5 files), dcasim SummaryCard, laab (2),
+  print-parts StlViewer, waypoint (7, shows "Copied" without checking), meejaa (4), printq `utils/clipboard.ts`. Move an
+  app's calls when you next change that app (t5443).
 - **markdown** — `renderMarkdown(source, { classes, … })` / `renderMarkdownInline`: small and safe for `v-html` (raw HTML is text,
   links only http, https, mailto, this origin, `#`). The class strings must be full literals in the app's own code, where its
   Tailwind finds them. Hooks: `link`, `inlineCode`, `codeBlock`, `refs`. No raw HTML, images or diagrams: use `marked` for those.
