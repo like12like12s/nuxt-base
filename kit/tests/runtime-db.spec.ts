@@ -2,9 +2,9 @@
 // The locked data layer (kit/runtime/db/**) at the source. Everything dialect-dependent runs on SQLite always and on
 // MySQL when TEST_MYSQL_URL points at a server where `test_*` schemas may be created (the kit gate provides one).
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { sql, type CompiledQuery, type DatabaseConnection, type Dialect, type Driver, type GeneratedAlways, type Kysely } from 'kysely'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
@@ -13,7 +13,7 @@ import { databaseChecks } from '../runtime/db/checks'
 import { runDbCli, runShellCommand } from '../runtime/db/cli'
 import { newId, now, setClock, setIdGenerator } from '../runtime/db/clock'
 import { openDatabase, parseDatabaseUrl } from '../runtime/db/connect'
-import { appliedMigrations, backupSqlite, verifySqliteFile, migrateDown, migrateReset, migrateUp, schemaState, type Migrations } from '../runtime/db/migrate'
+import { appliedMigrations, backupSqlite, backupsToPrune, verifySqliteFile, migrateDown, migrateReset, migrateUp, schemaState, type Migrations } from '../runtime/db/migrate'
 import { DbTimeoutError } from '../runtime/db/mysql'
 import { audited, created, fromJson, isUniqueViolation, softDeleted, toJson, touched, withTransaction, writeAudit } from '../runtime/db/repo'
 import { retryTransient, transientKind, type RetryEvent } from '../runtime/db/resilient'
@@ -734,6 +734,94 @@ describe('db commands', () => {
     writeFileSync(broken, Buffer.concat([readFileSync(file).subarray(0, 100), Buffer.alloc(8192, 0x5a)]))
     expect(() => verifySqliteFile(broken)).toThrow(/backup verification failed/)
     expect(() => verifySqliteFile(file)).not.toThrow()
+  })
+
+  describe('retention of the SQLite backups', () => {
+    const setup = async (days: number[]) => {
+      const database = await testDb({ dialect: 'sqlite', migrations: { '0001_base': baseMigration } })
+      const file = (database.target as { file: string }).file
+      const dir = join(dirname(file), 'backups')
+      mkdirSync(dir)
+      const name = (day: number) => `${basename(file)}.202001${day}T000000000Z.bak`
+      for (const day of days) writeFileSync(join(dir, name(day)), '')
+      return { database, dir, name, left: () => readdirSync(dir).sort() }
+    }
+
+    it('picks the oldest by stamp then serial, of this database file only', () => {
+      const b = (stamp: string) => `app.db.${stamp}.bak`
+      const [old, mid, mid2, mid10, newest] = ['20260101T000000000Z', '20260102T000000000Z', '20260102T000000000Z-2', '20260102T000000000Z-10', '20260103T000000000Z'].map(b) as [string, string, string, string, string]
+      expect(backupsToPrune([newest, mid10, old, mid2, mid], 'app.db', 2)).toEqual([old, mid, mid2])
+      expect(backupsToPrune([old, newest], 'app.db', 2)).toEqual([])
+      expect(backupsToPrune([old, newest], 'app.db', 0)).toEqual([])
+      const others = ['jobs.db.20250101T000000000Z.bak', 'my-app.db.20250101T000000000Z.bak', 'app.db.before-rename.bak', `${old}.gz`, 'app.db']
+      expect(backupsToPrune([...others, old, newest], 'app.db', 1)).toEqual([old])
+    })
+
+    it('keeps everything unless DB_BACKUPS_KEEP is set', async () => {
+      for (const env of [{}, { DB_BACKUPS_KEEP: '' }, { DB_BACKUPS_KEEP: '0' }]) {
+        const { database, left } = await setup([10, 11, 12])
+        expect(await cli(database, env).run('migrate', 'up')).toBe(0)
+        expect(left()).toHaveLength(4)
+      }
+    })
+
+    it('migrate up, down and predeploy keep the newest n, the one just taken included; other commands delete nothing', async () => {
+      const { database, name, left } = await setup([10, 11, 12])
+      const { run, lines } = cli(database, { DB_BACKUPS_KEEP: '2', DB_MIGRATE_ON_DEPLOY: '1' })
+      for (const other of [['migrate', 'status'], ['check'], ['nope']]) await run(...other)
+      expect(left()).toHaveLength(3)
+      expect(await run('migrate', 'up')).toBe(0)
+      expect(left()).toHaveLength(2)
+      expect(left()[0]).toBe(name(12))
+      expect(lines.slice(-3)).toEqual(['backups: keeping the newest 2', `backup removed: ${name(10)}`, `backup removed: ${name(11)}`])
+      expect(await run('migrate', 'down')).toBe(0)
+      expect(left()).toHaveLength(2)
+      expect(left()).not.toContain(name(12))
+      expect(await run('predeploy')).toBe(0)
+      expect(left()).toHaveLength(2)
+    })
+
+    it('a failed migration or a failed check deletes nothing', async () => {
+      const { database, left } = await setup([10, 11, 12])
+      expect(await cli(database, { DB_BACKUPS_KEEP: '1' }).run('predeploy')).toBe(1)
+      expect(left()).toHaveLength(3)
+      const lines: string[] = []
+      const failing = { ...migrations, '0002_things': { up: async () => { throw new Error('boom') }, down: async () => {} } }
+      expect(await runDbCli(['migrate', 'up'], { url: database.url, migrations: failing, env: { DB_BACKUPS_KEEP: '1' }, out: (l) => lines.push(l) })).toBe(1)
+      expect(lines.at(-1)).toContain('boom')
+      expect(left()).toHaveLength(4)
+    })
+
+    it('a limit that cannot be trusted deletes nothing and does not fail the command', async () => {
+      for (const bad of ['all', '-1', '1.5', '2 weeks']) {
+        const { database, left } = await setup([10, 11])
+        const { run, lines } = cli(database, { DB_BACKUPS_KEEP: bad })
+        expect(await run('migrate', 'up')).toBe(0)
+        expect(lines.at(-1)).toBe(`backups not pruned: DB_BACKUPS_KEEP is not a whole number (0 = keep all): ${bad}`)
+        expect(left()).toHaveLength(3)
+      }
+    })
+
+    it('backupsKeep replaces the variable; when it throws nothing is deleted', async () => {
+      const { database, left } = await setup([10, 11, 12])
+      const lines: string[] = []
+      const run = (backupsKeep: () => number) => runDbCli(['migrate', 'up', '--no-backup'], { url: database.url, migrations, env: { DB_BACKUPS_KEEP: '1' }, out: (l) => lines.push(l), backupsKeep })
+      expect(await run(() => { throw new Error('settings unreadable') })).toBe(0)
+      expect(lines.at(-1)).toBe('backups not pruned: settings unreadable')
+      expect(await run(() => Number.NaN)).toBe(0)
+      expect(left()).toHaveLength(3)
+      expect(await run(() => 2)).toBe(0)
+      expect(left()).toHaveLength(2)
+    })
+
+    it('goes on past a backup it cannot delete', async () => {
+      const { database, dir, name, left } = await setup([11, 12])
+      mkdirSync(join(dir, name(10))) // unlink of a directory fails
+      const { run, lines } = cli(database, { DB_BACKUPS_KEEP: '1' })
+      expect(await run('migrate', 'up', '--no-backup')).toBe(0)
+      expect(left()).toEqual([name(10), name(12)])
+      expect(lines.some((l) => l.startsWith(`backup not removed: ${name(10)}`))).toBe(true)
+    })
   })
 
   // L7: `down` on a database that was never migrated used to create the migration tables — after which a MySQL

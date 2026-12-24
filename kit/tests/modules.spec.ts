@@ -104,7 +104,7 @@ describe('kind api --with api,db', () => {
 
   it('env: DATABASE_URL is required and secret; --json lists it; .env.example has the SQLite default', () => {
     expect(r.json.env).toContainEqual({ key: 'DATABASE_URL', required: true, secret: true })
-    for (const key of ['DB_CONNECT_TIMEOUT_MS', 'DB_QUERY_TIMEOUT_MS', 'DB_RETRIES', 'DB_POOL_MAX', 'DB_BACKUP_CMD', 'DB_MIGRATE_ON_DEPLOY', 'APP_COMMIT', 'APP_BUILT_AT']) {
+    for (const key of ['DB_CONNECT_TIMEOUT_MS', 'DB_QUERY_TIMEOUT_MS', 'DB_RETRIES', 'DB_POOL_MAX', 'DB_BACKUP_CMD', 'DB_BACKUPS_KEEP', 'DB_MIGRATE_ON_DEPLOY', 'APP_COMMIT', 'APP_BUILT_AT']) {
       expect(r.json.env, key).toContainEqual({ key, required: false, secret: false })
     }
     expect(read(dir, '.env.example')).toContain('\nDATABASE_URL=sqlite:./data/demo-app.db\n')
@@ -125,7 +125,7 @@ describe('kind api --with api,db', () => {
 
   it('usage.md documents the standard, the database commands and the test kit', () => {
     const usage = read(dir, '.memory/docs/guides/usage.md')
-    for (const text of ['## API standard', 'GET /health/ready', '## Database', 'npm run db:migrate -- up', 'DB_BACKUP_CMD', '## Test kit', 'TEST_MYSQL_URL']) expect(usage, text).toContain(text)
+    for (const text of ['## API standard', 'GET /health/ready', '## Database', 'npm run db:migrate -- up', 'DB_BACKUP_CMD', 'DB_BACKUPS_KEEP', '## Test kit', 'TEST_MYSQL_URL']) expect(usage, text).toContain(text)
   })
 })
 

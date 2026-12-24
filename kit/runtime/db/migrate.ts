@@ -3,7 +3,7 @@
 //
 // Migrations: one ordered set (name -> { up, down }) that runs on SQLite and MySQL, plus the question every deploy and
 // every readiness probe asks — "does the database have exactly the schema this build was written for?".
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { sql, type Kysely } from 'kysely'
@@ -135,4 +135,46 @@ export async function backupSqlite(database: Database<any>, stamp: string): Prom
   }
   verifySqliteFile(copy)
   return copy
+}
+
+/**
+ * Names of the backups of `file` (a database file name) beyond the newest `keep`, oldest first; `keep` 0 = keep all.
+ * Only names backupSqlite gives this very file count: two databases may share a folder, and a copy somebody named by
+ * hand is theirs. Age is the stamp in the name — a restore or a copy changes the file time.
+ */
+export function backupsToPrune(names: readonly string[], file: string, keep: number): string[] {
+  if (keep <= 0) return []
+  return names
+    .flatMap((name) => {
+      const [, stamp, n] = (name.startsWith(`${file}.`) && /^(\d{8}T\d{9}Z)(?:-(\d+))?\.bak$/.exec(name.slice(file.length + 1))) || []
+      return stamp ? [{ name, stamp, n: Number(n ?? 0) }] : []
+    })
+    .sort((a, b) => a.stamp.localeCompare(b.stamp) || a.n - b.n)
+    .slice(0, -keep)
+    .map((backup) => backup.name)
+}
+
+/**
+ * Deletes the SQLite backups beyond the newest `keep` (0 = keep all) and says what it did. Never throws: it runs in the
+ * step a deploy waits for, and a file that cannot be deleted must stop neither the deploy nor the other deletions.
+ */
+export function pruneBackups(database: Database<any>, keep: number, out: (line: string) => void): void {
+  if (keep <= 0 || database.target.dialect !== 'sqlite' || isMemory(database.target)) return
+  const dir = join(dirname(database.target.file), 'backups')
+  const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
+  try {
+    if (!existsSync(dir)) return // no backup was ever taken
+    const old = backupsToPrune(readdirSync(dir), basename(database.target.file), keep)
+    if (old.length) out(`backups: keeping the newest ${keep}`)
+    for (const name of old) {
+      try {
+        unlinkSync(join(dir, name))
+        out(`backup removed: ${name}`)
+      } catch (error) {
+        out(`backup not removed: ${name}: ${reason(error)}`)
+      }
+    }
+  } catch (error) {
+    out(`backups not pruned: ${reason(error)}`)
+  }
 }

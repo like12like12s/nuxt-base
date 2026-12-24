@@ -18,6 +18,13 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.25 -> next
+
+- `docker/env.example`, `api/.env.example` and the deployed `.env` of an app on SQLite (t5487): optional `DB_BACKUPS_KEEP=<n>` keeps the
+  newest n pre-migration backups and deletes older ones after a successful `migrate up|down` or `predeploy`. Unset = every backup is kept, as before.
+- `src/db/cli.ts` of an app that prunes these backups in its own code (t5487): pass `backupsKeep: () => <number>` to `runDbCli` and remove that code.
+  Only backups named after the current database file count: delete the ones of a file that was renamed by hand.
+
 ## 0.5.24 -> 0.5.25
 
 - The layer's `text-danger` is red-400 instead of red-700 (t5490): 3.10:1 on zinc-950 was below WCAG 1.4.3 (4.5:1). It reads its own

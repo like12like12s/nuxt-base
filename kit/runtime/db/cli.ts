@@ -13,11 +13,13 @@
 // that cannot be taken or does not verify refuses the migration. MySQL = the command in DB_BACKUP_CMD (your
 // dump hook) must succeed; without one the migration is refused unless --no-backup / DB_MIGRATE_NO_BACKUP=1 says the
 // backup was taken some other way. A database that has never been migrated holds nothing to back up.
+// SQLite backups pile up unless the owner sets a limit: DB_BACKUPS_KEEP=<n> keeps the newest n and deletes older ones
+// after a migrate up/down or predeploy that succeeded (after a failure every copy may be needed). Empty / 0 = keep all.
 // Exit codes: 0 ok · 1 failed / not in sync · 2 usage · 3 refused (no backup).
 import { spawnSync } from 'node:child_process'
 import { now } from './clock.js'
 import { openDatabase, type Database, type DatabaseOptions } from './connect.js'
-import { appliedMigrations, backupSqlite, describeSchema, migrateDown, migrateUp, schemaState, type Migrations } from './migrate.js'
+import { appliedMigrations, backupSqlite, describeSchema, migrateDown, migrateUp, pruneBackups, schemaState, type Migrations } from './migrate.js'
 
 // DB_BACKUP_CMD is a command line the OPERATOR configures (`mysqldump … | gzip > …`): a shell is what it is written
 // for, so one is started explicitly and given the line as a single argument (no shell option on the spawn call), and nothing from a
@@ -43,10 +45,22 @@ export interface DbCliDeps {
   out?: (line: string) => void
   /** Runs DB_BACKUP_CMD; returns its exit code. Injectable for tests. */
   runBackupCommand?: (command: string) => number
+  /**
+   * SQLite backups to keep (0 = all), for an app that holds the number in its own settings; replaces DB_BACKUPS_KEEP.
+   * Throw when the setting cannot be read: nothing is deleted then.
+   */
+  backupsKeep?: () => number
 }
 
 const USAGE = 'usage: db migrate up|down|status [--no-backup] | db seed | db check | db predeploy'
 const truthy = (value: string | undefined) => value === '1' || value === 'true'
+
+/** A limit that is not a plain whole number throws: a typo must never decide what is deleted. */
+function backupLimit(deps: DbCliDeps, env: Record<string, string | undefined>): number {
+  const raw = deps.backupsKeep ? String(deps.backupsKeep()) : (env.DB_BACKUPS_KEEP ?? '').trim()
+  if (!/^\d*$/.test(raw)) throw new Error(`${deps.backupsKeep ? 'backupsKeep' : 'DB_BACKUPS_KEEP'} is not a whole number (0 = keep all): ${raw}`)
+  return Number(raw)
+}
 
 export async function runDbCli(argv: readonly string[], deps: DbCliDeps): Promise<number> {
   const out = deps.out ?? ((line: string) => console.log(line))
@@ -110,6 +124,16 @@ export async function runDbCli(argv: readonly string[], deps: DbCliDeps): Promis
     return after.state === 'ok' ? 0 : 1
   }
 
+  // Housekeeping after the work is done: it never changes the exit code.
+  const prune = (): void => {
+    if (database.dialect !== 'sqlite') return // MySQL dumps belong to DB_BACKUP_CMD
+    try {
+      pruneBackups(database, backupLimit(deps, env), out)
+    } catch (error) {
+      out(`backups not pruned: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
   const check = async (): Promise<number> => {
     const state = await schemaState(db, deps.migrations)
     out(describeSchema(state))
@@ -123,7 +147,9 @@ export async function runDbCli(argv: readonly string[], deps: DbCliDeps): Promis
         const code = await up()
         if (code !== 0) return code
       }
-      return await check()
+      const code = await check()
+      if (code === 0) prune()
+      return code
     }
     if (command === 'seed') {
       const state = await schemaState(db, deps.migrations)
@@ -155,9 +181,12 @@ export async function runDbCli(argv: readonly string[], deps: DbCliDeps): Promis
       const results = await migrateDown(db, deps.migrations)
       for (const r of results) out(`down ${r.migrationName}  ${r.status}`)
       if (!results.length) out('nothing to revert')
+      prune()
       return 0
     }
-    return await up()
+    const code = await up()
+    if (code === 0) prune()
+    return code
   } catch (error) {
     // The message of a driver error may describe the server, never the credentials (the URL is not part of it).
     out(`db ${argv.join(' ')} failed: ${error instanceof Error ? error.message : String(error)}`)

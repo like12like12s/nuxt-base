@@ -24,6 +24,7 @@
         { "key": "DB_RETRIES", "required": false, "secret": false, "example": "2", "description": "Extra attempts on transient errors only (deadlock, lock wait, connection refused / lost)" },
         { "key": "DB_POOL_MAX", "required": false, "secret": false, "example": "10", "description": "MySQL pool size" },
         { "key": "DB_BACKUP_CMD", "required": false, "secret": false, "example": "", "description": "MySQL: dump command run before a migration; without it `db:migrate` refuses (see usage)" },
+        { "key": "DB_BACKUPS_KEEP", "required": false, "secret": false, "example": "", "description": "SQLite: how many pre-migration backups stay in backups/ next to the database (the newest); older ones are deleted. Empty or 0 = keep all" },
         { "key": "DB_MIGRATE_ON_DEPLOY", "required": false, "secret": false, "example": "", "description": "1 = `predeploy` (the container deploy's db-check step) applies pending migrations before it checks the schema" }
       ],
       "files": [{ "from": "files", "to": "" }, { "from": "files-sample", "to": "", "when": { "sample": true } }],

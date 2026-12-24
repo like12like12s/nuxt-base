@@ -395,7 +395,7 @@ db        Kysely · SQLite through node:sqlite (built in — no native module) o
           (deadlock, lock wait, connection refused; a lost connection replays reads, never writes), withTransaction()
           replays a whole unit, the pool closes on shutdown · db:migrate up|down|status, db:seed (deterministic),
           db:check (database == code; also what /health/ready asks) · backup before migrate: SQLite verified snapshot (VACUUM INTO + integrity_check), MySQL
-          DB_BACKUP_CMD hook or refusal · container preset: a `db-check` compose service gates the API container
+          DB_BACKUP_CMD hook or refusal; DB_BACKUPS_KEEP limits the snapshots (default: keep all) · container preset: a `db-check` compose service gates the API container
 testkit   deterministic factories (seeded random, fixed clock, sequential ids) · one throwaway database per test file
           (SQLite temp file, or a MySQL `test_*` schema when TEST_MYSQL_URL is set) · in-process app client ·
           playwright helpers (captureErrors, stubApi) in the UI
