@@ -18,6 +18,12 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.23 -> 0.5.24
+
+- The layer's `--color-faint` (`text-faint`) is zinc-400 instead of zinc-500 (t5347): 4.12:1 on zinc-950 was below WCAG 1.4.3 (4.5:1).
+  It now has the same colour as `text-muted`. Text written directly as `text-zinc-500` is not changed.
+- `app/` css of a UI app with a light theme: if it redefines the background tokens but not `--color-faint`, set it (zinc-400 on white is 2.56:1).
+
 ## 0.5.22 -> 0.5.23
 
 - `tests/kit/` of a UI app with the testkit module (t5089) gets three new locked files: `layout-shift.ts`, `layout-lint.ts`, `layout-sweep.ts`

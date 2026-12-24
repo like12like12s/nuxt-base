@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5347 — `text-faint` is readable (zinc-500 -> zinc-400)
+- Released in **v0.5.24**. User choice (ask qb04c0945) over an in-between shade or keeping the colour for icons only; `text-faint` now looks like `text-muted` and differs by size only.
+- zinc-500 is 4.12:1 on zinc-950 and apps use the token for small text. Each app gets the colour when it bumps the layer tag; an app that redefines `--color-faint` (story-video, already zinc-400) keeps its own.
+- Test: `layer.spec.ts` (@smoke) measures a `text-faint` heading (red before: 4.12).
+
 ### t5089 — web-shared 0.3.1: second blind review (consumers + fixes), 7 findings
 - `liveChannel` with `helloEvent`: after a drop, the browser's own retry can hang without any event (a proxy that holds the headers back); the hello limit now covers that wait too, so it reaches the fallback. Unit test replays it. Only jot uses `helloEvent`.
 - `layout-shift.ts`: an anchor the caller named that is not on screen fails the check (a typo used to pass unmeasured); `optional: [names]` allows it. A consumer that lists anchors which are only sometimes shown must add `optional` when it upgrades (agent-remote: `header`, `composer`).
