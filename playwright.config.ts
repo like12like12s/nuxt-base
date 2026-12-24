@@ -3,11 +3,12 @@ import { defineConfig } from '@playwright/test'
 // HEAVY_RUN_WORKERS / HEAVY_RUN_JSON (tier caps + the queue's JSON report path). The string globalSetup (Playwright
 // >= 1.45 requires a path, whose default export is the setup) then takes the slot; release rides process exit.
 import { heavyRunReporters } from './scripts/lib/heavy-run-global-setup.mjs'
+import { e2ePort } from './scripts/lib/e2e-port.mjs'
 
 // Runs against the BUILT playground (npm run build first) — same artefact a real deploy ships.
 // The whole run holds a slot in the host-wide heavy-run queue (globalSetup, t1441): a bare `npx playwright test`
 // queues too, smoke greps take a light slot, and off the queue host (no heavy-run on PATH) it is a no-op.
-const port = Number(process.env.NB_E2E_PORT) || 3518
+const port = await e2ePort()
 export default defineConfig({
   globalSetup: './scripts/lib/heavy-run-global-setup.mjs',
   reporter: [...heavyRunReporters(), ['list']], // reporter SINGULAR — a plural key is silently ignored

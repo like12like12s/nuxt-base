@@ -4,6 +4,13 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5504 — two checkouts can be verified at the same time
+- `spa-generate.spec` builds in a buildDir named after its own temp output and removes it; its two generates now run at once, so a shared buildDir turns it red (it did: "Another Nuxt build is already running").
+- e2e: each playwright run picks a free port from 61000 up (`scripts/lib/e2e-port.mjs`, `NB_E2E_PORT` pins one). The per-project heavy-run lock never protected the fixed 3518: Playwright starts `webServer` before `globalSetup`, where the lock is taken.
+- The plain `nuxt build` had the same defect one level down: `ai verify` linked `node_modules/.cache/*` of its clone to the source checkout. Fixed in ai-cli (`link-node-modules.py`, same task).
+- `runtime-jobs.spec` lock races: no upper bound on the number of holders. On a loaded host late children take the released lock one after the other (4 holders, 0 overlaps); overlap is the assertion.
+- No release: tests, playground and docs only.
+
 ### t5487 — kit db: a limit for the pre-migration SQLite backups (`DB_BACKUPS_KEEP`)
 - Released in **v0.5.26**. `backupSqlite` wrote one `.bak` per migration and nothing removed any. `runDbCli` now keeps the newest n after a successful `migrate up`
   or `predeploy` (not after `down`); unset or 0 = keep all (default unchanged, the owner chooses). A value that is not a whole number deletes nothing.
