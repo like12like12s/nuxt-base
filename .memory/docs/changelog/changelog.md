@@ -16,7 +16,7 @@ description: Change history of nuxt-base (newest first)
 - UPGRADING 0.5.25 -> 0.5.26: the advice to delete broken `.bak` files by hand is gone.
 
 ### t5516 — kit: every e2e run of a scaffolded app picks its own free port
-- The port was fixed per project (UI port + 10000), so two checkouts of one app verified at once collided: Playwright starts `webServer` before
+- Released in **v0.5.27**. The port was fixed per project (UI port + 10000), so two checkouts of one app verified at once collided: Playwright starts `webServer` before
   `globalSetup`, where the heavy-run lock is taken. Same cause as t5504 in this repo.
 - Measured with two copies of one built app on one port: the second server exits on EADDRINUSE, Playwright finds the first one answering, and
   both runs pass — the second one tested the other checkout's build. So the old port could give a false green, not only a false red.
