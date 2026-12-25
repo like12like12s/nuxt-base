@@ -5,7 +5,7 @@ description: Change history of nuxt-base (newest first)
 # nuxt-base — Changelog
 
 ### t5559 — kit: the e2e web server ends when its playwright run is killed
-- Playwright stops `webServer` from its own exit handler. SIGKILL and SIGTERM (what `timeout` sends) end it before that, and the server is
+- Released in **v0.5.29**. Playwright stops `webServer` from its own exit handler. SIGKILL and SIGTERM (what `timeout` sends) end it before that, and the server is
   in its own process group, so it stayed up. Seen after a cut-off verify run; since the port is free per run (t5516) no later run failed on it.
 - New locked file `scripts/lib/e2e-serve.mjs` in front of `webServer.command`: Playwright holds a pipe on the server's stdin, and its end
   means the runner is gone, however it ended. This repo's own config uses it too. Existing apps: one config line (kit/UPGRADING.md).
