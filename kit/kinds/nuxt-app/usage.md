@@ -12,7 +12,8 @@ npm run build && npm run serve
 - Test tiers follow GATE.md (git-hooks): `gate` never builds or opens a browser; `test:smoke` is the authored
   `@smoke` suite (every e2e test the kit generates carries the tag); `gate:full` is everything. `tests/tiers.json`
   maps changed paths to specs (`exclusive: true` — heavy-run runs one checkout's suite at a time). The port is not
-  part of that lock (Playwright starts the web server first): `scripts/lib/e2e-port.mjs` picks a free one per run.
+  part of that lock (Playwright starts the web server first): `scripts/lib/e2e-port.mjs` picks a free one per run,
+  and `scripts/lib/e2e-serve.mjs` stops the server when the run is killed.
 - Every full playwright run (and a smoke grep) holds a slot in the host-wide heavy-run queue via the locked
   `scripts/lib/heavy-run-global-setup.mjs` (globalSetup): a bare `npx playwright test` queues too. Exit 75 = queue
   full = the suite has NOT run — retry, never report it as pass or fail. Off the queue host it is a no-op.

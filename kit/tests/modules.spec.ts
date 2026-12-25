@@ -264,7 +264,7 @@ describe('fullstack --with api,db', () => {
     expect(r.json.backup).toEqual([{ id: 'demo-app-db', service: 'demo-app-api', engine: 'sqlite', envKey: 'DATABASE_URL', path: 'api/data/demo-app.db' }])
     expect(r.json.locked).toContain('api/src/kit/testing/test-db.ts')
     expect(r.json.locked).toContain('ui/tests/kit/e2e.ts')
-    expect(r.json.locked.filter((p: string) => p.startsWith('ui/'))).toEqual(['ui/app/utils/api-error.ts', 'ui/scripts/lib/e2e-port.mjs', 'ui/scripts/lib/heavy-run-global-setup.mjs', 'ui/tests/kit/dependency-cruiser.config.cjs', 'ui/tests/kit/e2e.ts', 'ui/tests/kit/layout-lint.ts', 'ui/tests/kit/layout-shift.ts', 'ui/tests/kit/layout-sweep.ts', 'ui/tests/kit/size-check.mjs', 'ui/tests/kit/tiers-check.mjs'])
+    expect(r.json.locked.filter((p: string) => p.startsWith('ui/'))).toEqual(['ui/app/utils/api-error.ts', 'ui/scripts/lib/e2e-port.mjs', 'ui/scripts/lib/e2e-serve.mjs', 'ui/scripts/lib/heavy-run-global-setup.mjs', 'ui/tests/kit/dependency-cruiser.config.cjs', 'ui/tests/kit/e2e.ts', 'ui/tests/kit/layout-lint.ts', 'ui/tests/kit/layout-shift.ts', 'ui/tests/kit/layout-sweep.ts', 'ui/tests/kit/size-check.mjs', 'ui/tests/kit/tiers-check.mjs'])
   })
 })
 
@@ -277,14 +277,14 @@ describe('testkit on its own', () => {
 
   it('kind nuxt-app: the playwright helpers', () => {
     const { dir, r } = scaffold(['--kind', 'nuxt-app', '--with', 'testkit'])
-    expect(r.json.locked).toEqual(['scripts/gate-ci.mjs', 'scripts/lib/e2e-port.mjs', 'scripts/lib/heavy-run-global-setup.mjs', 'tests/kit/dependency-cruiser.config.cjs', 'tests/kit/e2e.ts', 'tests/kit/layout-lint.ts', 'tests/kit/layout-shift.ts', 'tests/kit/layout-sweep.ts', 'tests/kit/size-check.mjs', 'tests/kit/tiers-check.mjs'])
+    expect(r.json.locked).toEqual(['scripts/gate-ci.mjs', 'scripts/lib/e2e-port.mjs', 'scripts/lib/e2e-serve.mjs', 'scripts/lib/heavy-run-global-setup.mjs', 'tests/kit/dependency-cruiser.config.cjs', 'tests/kit/e2e.ts', 'tests/kit/layout-lint.ts', 'tests/kit/layout-shift.ts', 'tests/kit/layout-sweep.ts', 'tests/kit/size-check.mjs', 'tests/kit/tiers-check.mjs'])
     expect(read(dir, 'tests/kit/e2e.ts')).toContain('export async function stubApi')
     expect(read(dir, '.memory/docs/guides/usage.md')).toContain('captureErrors(page)')
   })
 
   it('tiers-check + the arch guards ship from base, not testkit: every UI part has them even without the testkit module', () => {
     const { dir, r } = scaffold(['--kind', 'nuxt-app'])
-    expect(r.json.locked).toEqual(['scripts/gate-ci.mjs', 'scripts/lib/e2e-port.mjs', 'scripts/lib/heavy-run-global-setup.mjs', 'tests/kit/dependency-cruiser.config.cjs', 'tests/kit/size-check.mjs', 'tests/kit/tiers-check.mjs'])
+    expect(r.json.locked).toEqual(['scripts/gate-ci.mjs', 'scripts/lib/e2e-port.mjs', 'scripts/lib/e2e-serve.mjs', 'scripts/lib/heavy-run-global-setup.mjs', 'tests/kit/dependency-cruiser.config.cjs', 'tests/kit/size-check.mjs', 'tests/kit/tiers-check.mjs'])
     expect(read(dir, 'tests/kit/tiers-check.mjs')).toContain('DO NOT EDIT')
     expect(read(dir, '.memory/docs/guides/usage.md')).toContain('tiers-check')
     expect(read(dir, '.memory/docs/guides/usage.md')).toContain('pure-logic zones')

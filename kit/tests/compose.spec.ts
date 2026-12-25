@@ -216,6 +216,9 @@ describe('new — e2e port', () => {
     const [a, b] = [loadE2ePort(ui), loadE2ePort(ui)]
     expect(a).not.toBe(b)
     expect(loadE2ePort(ui, { E2E_PORT: '4321' })).toBe('4321')
+    // the server ends with a killed run (kit/tests/e2e-serve.spec.ts proves the wrapper itself)
+    expect(read(ui, 'playwright.config.ts')).toContain("command: 'node scripts/lib/e2e-serve.mjs npm run serve'")
+    expect(existsSync(join(ui, 'scripts/lib/e2e-serve.mjs'))).toBe(true)
   })
 })
 

@@ -18,6 +18,12 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.28 -> 0.5.29
+
+- `playwright.config.ts` of a UI app (`ui/playwright.config.ts` in a fullstack project) (t5559): the e2e web server stayed up when
+  the playwright run was killed (time limit, `kill`). Put `node scripts/lib/e2e-serve.mjs` (new locked file) in front of
+  `webServer.command`: `command: 'node scripts/lib/e2e-serve.mjs npm run serve'`.
+
 ## 0.5.27 -> 0.5.28
 
 - `playwright.config.ts` of a UI app (`ui/playwright.config.ts` in a fullstack project) (t5516): the e2e port was fixed per project, so of
