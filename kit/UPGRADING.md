@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.26 -> 0.5.27
+## 0.5.27 -> 0.5.28
 
 - `playwright.config.ts` of a UI app (`ui/playwright.config.ts` in a fullstack project) (t5516): the e2e port was fixed per project, so of
   two checkouts verified at once one could fail, or pass against the other one's build. Add

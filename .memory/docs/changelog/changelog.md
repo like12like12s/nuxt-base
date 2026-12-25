@@ -4,6 +4,16 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5516 — kit: every e2e run of a scaffolded app picks its own free port
+- Released in **v0.5.28**. The port was fixed per project (UI port + 10000), so two checkouts of one app verified at once collided: Playwright starts `webServer` before
+  `globalSetup`, where the heavy-run lock is taken. Same cause as t5504 in this repo.
+- Measured with two copies of one built app on one port: the second server exits on EADDRINUSE, Playwright finds the first one answering, and
+  both runs pass — the second one tested the other checkout's build. So the old port could give a false green, not only a false red.
+- New locked file `scripts/lib/e2e-port.mjs` (kit `runtime/testing/e2e-port.mjs`); the `playwright.config.ts` template calls it. `E2E_PORT` still pins a port.
+  This repo uses the same file now (its own copy is gone, `NB_E2E_PORT` is now `E2E_PORT`), and the kit gate takes `isFree` from it.
+- Existing apps: `scaffold update` brings the file; the config line is app-owned (kit/UPGRADING.md).
+- The kit gate no longer pins `E2E_PORT`, so its combos run the generated default. Not caught earlier because every combo passed a port of its own.
+
 ### t5526 — kit db: pruning counts only backups that verify, and clears up after a killed backup
 - Released in **v0.5.27**. `pruneBackups` verifies backups newest first until it has `DB_BACKUPS_KEEP` good ones and deletes only what is older. Before, a broken non-empty `.bak` of an older kit
   counted as one of the newest and pushed out a good one. Fewer good ones than the limit = nothing deleted; a broken one is named in the output and goes once enough good ones are newer.
@@ -14,16 +24,6 @@ description: Change history of nuxt-base (newest first)
 - Blind review (1 important, 4 nits, all fixed): a copy without any table passes `integrity_check` (the file copy of v0.2.0 made one when a reader held the WAL), so a counted
   backup must also hold `kysely_migration`; `-journal`/`-wal`/`-shm` next to a deleted backup go with it.
 - UPGRADING 0.5.25 -> 0.5.26: the advice to delete broken `.bak` files by hand is gone.
-
-### t5516 — kit: every e2e run of a scaffolded app picks its own free port
-- Released in **v0.5.27**. The port was fixed per project (UI port + 10000), so two checkouts of one app verified at once collided: Playwright starts `webServer` before
-  `globalSetup`, where the heavy-run lock is taken. Same cause as t5504 in this repo.
-- Measured with two copies of one built app on one port: the second server exits on EADDRINUSE, Playwright finds the first one answering, and
-  both runs pass — the second one tested the other checkout's build. So the old port could give a false green, not only a false red.
-- New locked file `scripts/lib/e2e-port.mjs` (kit `runtime/testing/e2e-port.mjs`); the `playwright.config.ts` template calls it. `E2E_PORT` still pins a port.
-  This repo uses the same file now (its own copy is gone, `NB_E2E_PORT` is now `E2E_PORT`), and the kit gate takes `isFree` from it.
-- Existing apps: `scaffold update` brings the file; the config line is app-owned (kit/UPGRADING.md).
-- The kit gate no longer pins `E2E_PORT`, so its combos run the generated default. Not caught earlier because every combo passed a port of its own.
 
 ### t5504 — two checkouts can be verified at the same time
 - `spa-generate.spec` builds in a buildDir named after its own temp output and removes it; its two generates now run at once, so a shared buildDir turns it red (it did: "Another Nuxt build is already running").
