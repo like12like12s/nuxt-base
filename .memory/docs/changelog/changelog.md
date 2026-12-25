@@ -15,6 +15,14 @@ description: Change history of nuxt-base (newest first)
   backup must also hold `kysely_migration`; `-journal`/`-wal`/`-shm` next to a deleted backup go with it.
 - UPGRADING 0.5.25 -> 0.5.26: the advice to delete broken `.bak` files by hand is gone.
 
+### t5516 — kit: every e2e run of a scaffolded app picks its own free port
+- The port was fixed per project (UI port + 10000), so two checkouts of one app verified at once collided: Playwright starts `webServer` before
+  `globalSetup`, where the heavy-run lock is taken. Same cause as t5504 in this repo.
+- New locked file `scripts/lib/e2e-port.mjs` (kit `runtime/testing/e2e-port.mjs`); the `playwright.config.ts` template calls it. `E2E_PORT` still pins a port.
+  This repo uses the same file now (its own copy is gone, `NB_E2E_PORT` is now `E2E_PORT`), and the kit gate takes `isFree` from it.
+- Existing apps: `scaffold update` brings the file; the config line is app-owned (kit/UPGRADING.md).
+- The kit gate no longer pins `E2E_PORT`, so its combos run the generated default. Not caught earlier because every combo passed a port of its own.
+
 ### t5504 — two checkouts can be verified at the same time
 - `spa-generate.spec` builds in a buildDir named after its own temp output and removes it; its two generates now run at once, so a shared buildDir turns it red (it did: "Another Nuxt build is already running").
 - e2e: each playwright run picks a free port from 61000 up (`scripts/lib/e2e-port.mjs`, `NB_E2E_PORT` pins one). The per-project heavy-run lock never protected the fixed 3518: Playwright starts `webServer` before `globalSetup`, where the lock is taken.

@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 // HEAVY_RUN_WORKERS / HEAVY_RUN_JSON (tier caps + the queue's JSON report path). The string globalSetup (Playwright
 // >= 1.45 requires a path, whose default export is the setup) then takes the slot; release rides process exit.
 import { heavyRunReporters } from './scripts/lib/heavy-run-global-setup.mjs'
-import { e2ePort } from './scripts/lib/e2e-port.mjs'
+import { e2ePort } from './kit/runtime/testing/e2e-port.mjs'
 
 // Runs against the BUILT playground (npm run build first) — same artefact a real deploy ships.
 // The whole run holds a slot in the host-wide heavy-run queue (globalSetup, t1441): a bare `npx playwright test`

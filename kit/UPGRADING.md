@@ -18,6 +18,13 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.26 -> next
+
+- `playwright.config.ts` of a UI app (`ui/playwright.config.ts` in a fullstack project) (t5516): the e2e port was fixed per project, so two
+  checkouts verified at once collided. Add `import { e2ePort } from './scripts/lib/e2e-port.mjs'` (new locked file) and replace the
+  `const port = Number(process.env.E2E_PORT) || <number>` line with `const port = await e2ePort()`. `E2E_PORT` still pins the port.
+- Any spec or script of the app that has the old number written in it: read `baseURL` (or `process.env.E2E_PORT` inside a spec) instead.
+
 ## 0.5.25 -> 0.5.26
 
 - `docker/env.example`, `api/.env.example` and the deployed `.env` of an app on SQLite (t5487): optional `DB_BACKUPS_KEEP=<n>` keeps the

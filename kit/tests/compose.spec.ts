@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, readlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { cleanup, cli, read, snapshot, tmp } from './helpers'
+import { cleanup, cli, KIT_ROOT, loadE2ePort, read, snapshot, tmp } from './helpers'
 // @ts-expect-error plain ESM, no types
 import { compose, composeFromManifest } from '../lib/compose.mjs'
 // @ts-expect-error plain ESM, no types
@@ -145,7 +145,7 @@ describe('new — test tiers', () => {
     expect(pkg.scripts['gate:full']).toBe('npm run gate && npm run test:e2e')
     expect(JSON.parse(read(dir, 'tests/tiers.json'))).toEqual({
       version: 1,
-      exclusive: true, // the e2e port is fixed per project — checkouts of one repo serialize
+      exclusive: true, // heavy-run runs one checkout's suite at a time
       map: { 'app/**': ['tests/e2e/app.spec.ts'] },
     })
     expect(read(dir, 'tests/e2e/app.spec.ts')).toMatch(/tag: \['@smoke'\]/)
@@ -207,16 +207,15 @@ describe('new — test tiers', () => {
   })
 })
 
-// Finding #17: every project served its e2e build on 3999, so two kit projects could not run e2e at the same time.
+// Every project once served its e2e build on 3999, then on a port fixed per project: two checkouts of one app still
+// collided, because Playwright starts `webServer` before the heavy-run lock is taken (t5516).
 describe('new — e2e port', () => {
-  const e2e = (args: string[]) => /Number\(process\.env\.E2E_PORT\) \|\| (\d+)/.exec(read(scaffold(args).dir, args.includes('fullstack') ? 'ui/playwright.config.ts' : 'playwright.config.ts'))![1]
-  it('derives from the project\'s own UI port — two projects never share it, and none uses a fixed one', () => {
-    expect(e2e(['--kind', 'nuxt-app'])).toBe('13000')
-    expect(e2e(['--kind', 'nuxt-app', '--port', '3100'])).toBe('13100')
-    expect(e2e(['--kind', 'fullstack', '--port', '3200'])).toBe('13201') // the UI port of a fullstack project is base + 1
-    expect(e2e(['--kind', 'fullstack', '--port', '3200', '--api-port', '3300'])).toBe('13200')
-    expect(e2e(['--kind', 'nuxt-app', '--port', '60000'])).toBe('50000') // stays inside the port range
-    for (const kind of ['nuxt-app', 'fullstack']) expect(read(scaffold(['--kind', kind]).dir, kind === 'fullstack' ? 'ui/playwright.config.ts' : 'playwright.config.ts')).not.toContain('3999')
+  it.each([['nuxt-app', ''], ['fullstack', 'ui']])('%s: two runs of one checkout get two ports, each the same in every field', (kind, part) => {
+    const ui = join(scaffold(['--kind', kind]).dir, part)
+    symlinkSync(join(KIT_ROOT, '..', 'node_modules'), join(ui, 'node_modules'))
+    const [a, b] = [loadE2ePort(ui), loadE2ePort(ui)]
+    expect(a).not.toBe(b)
+    expect(loadE2ePort(ui, { E2E_PORT: '4321' })).toBe('4321')
   })
 })
 

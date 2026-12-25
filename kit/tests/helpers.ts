@@ -33,6 +33,20 @@ export function cli(args: string[], opts: { kit?: string; cwd?: string } = {}): 
   return { status: r.status ?? -1, stdout: r.stdout, stderr: r.stderr, json }
 }
 
+/** Load `dir`/playwright.config.ts in a process of its own, as a playwright run does, and return the port it serves
+ *  on. Throws when the fields that carry the port disagree. The queue helper is told a slot is held: nothing queues. */
+export function loadE2ePort(dir: string, extraEnv: Record<string, string> = {}): string {
+  const { E2E_PORT: _, ...env } = process.env
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    const { default: c } = await import('./playwright.config.ts')
+    console.log(JSON.stringify([c.webServer.env.PORT, c.webServer.env.NITRO_PORT, c.use.baseURL, c.webServer.url]))`],
+  { cwd: dir, encoding: 'utf8', env: { ...env, HEAVY_RUN_HELD: '1', ...extraEnv } })
+  if (r.status !== 0) throw new Error(r.stderr)
+  const [port, nitro, base, url] = JSON.parse(r.stdout) as string[]
+  if (nitro !== port || base !== `http://127.0.0.1:${port}` || url !== `${base}/`) throw new Error(`ports disagree: ${r.stdout}`)
+  return port!
+}
+
 /** A private copy of the kit (with its own version) that a test may change: <tmp>/package.json + <tmp>/kit/. */
 export function cloneKit(version = '9.9.9'): string {
   const root = tmp('kit')

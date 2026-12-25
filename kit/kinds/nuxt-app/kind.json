@@ -90,6 +90,7 @@
         }
       ],
       "locked": [
+        { "from": "runtime/testing/e2e-port.mjs", "to": "scripts/lib/e2e-port.mjs" },
         { "from": "runtime/testing/heavy-run-global-setup.mjs", "to": "scripts/lib/heavy-run-global-setup.mjs" }
       ],
       "files": [

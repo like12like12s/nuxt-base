@@ -5,7 +5,9 @@
 // (t1349: bases used to reach into the ephemeral range — see ephemeralRange — and 1-3 combos per run lost their
 // probed-free port to an outgoing connection of some other process before the combo's server bound it.)
 import { readFileSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { isFree } from '../runtime/testing/e2e-port.mjs'
+
+export { isFree }
 
 /** The kernel's ephemeral (local port) range: every outgoing connection takes a source port from it, so a port
  *  probed free inside the range can be taken by unrelated traffic at any moment. Linux default as the fallback. */
@@ -25,16 +27,6 @@ export function defaultBase(pid, lo = ephemeralRange().lo) {
   const low = 11000
   const spread = Math.max(1, Math.floor((lo - 2000 - low) / 200))
   return low + (pid % spread) * 200
-}
-
-/** Can a server listen on `port` right now — i.e. nothing holds it on any interface? */
-export function isFree(port, host = '0.0.0.0') {
-  return new Promise((resolve) => {
-    const server = createServer()
-    server.unref()
-    server.once('error', () => resolve(false))
-    server.listen({ port, host, exclusive: true }, () => server.close(() => resolve(true)))
-  })
 }
 
 /**

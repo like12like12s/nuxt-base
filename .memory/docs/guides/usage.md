@@ -25,7 +25,7 @@ npm run test:smoke          # build playground + @smoke e2e (4 tests) — the T1
 npm run gate:full           # gate + playground build + all e2e — T2
 scripts/sync-templates.sh   # after editing components → mirror to ~/.dev-mem/templates/components
 ```
-- e2e (playwright, built playground on a free port per run from 61000 up, `NB_E2E_PORT` pins it; `tests/tiers.json` exclusive) enters the host-wide heavy-run queue via `scripts/lib/heavy-run-global-setup.mjs` in `globalSetup` — a bare `npx playwright test` queues too; smoke grep = light slot. Exit 75 = queue full = NOT run, retry.
+- e2e (playwright, built playground on a free port per run from 61000 up, `E2E_PORT` pins it; `tests/tiers.json` exclusive) enters the host-wide heavy-run queue via `scripts/lib/heavy-run-global-setup.mjs` in `globalSetup` — a bare `npx playwright test` queues too; smoke grep = light slot. Exit 75 = queue full = NOT run, retry.
 - `gate:kit` self-wraps the same way (one heavy slot for the whole run, `HEAVY_RUN_HELD` keeps nested runs out).
 
 ## Kit (project generator, `kit/`)

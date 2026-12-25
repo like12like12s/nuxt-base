@@ -411,7 +411,7 @@ async function fullModules(t) {
 
   if (t.uiDir && !t.noE2e) {
     t.begin('playbooks: the UI e2e suite (generated pages, link previews for crawlers) on the rebuilt app')
-    await t.run('npx', ['playwright', 'test'], { cwd: t.uiDir, timeout: 300_000, extraEnv: { E2E_PORT: String(t.port + 2) } })
+    await t.run('npx', ['playwright', 'test'], { cwd: t.uiDir, timeout: 300_000 })
   }
 }
 
@@ -487,7 +487,7 @@ async function noSample(t) {
 
   if (t.uiDir && !t.noE2e) {
     t.begin('no-sample: the UI e2e suite (with the generated pages) on the rebuilt app')
-    await t.run('npx', ['playwright', 'test'], { cwd: t.uiDir, timeout: 300_000, extraEnv: { E2E_PORT: String(t.port + 2) } })
+    await t.run('npx', ['playwright', 'test'], { cwd: t.uiDir, timeout: 300_000 })
   }
 }
 

@@ -362,10 +362,10 @@ async function gateCombo(combo, index) {
           // heavy-run helper in globalSetup — a no-op here, HEAVY_RUN_HELD=1 from the kit gate's own queue slot
           // covers the whole tree (re-entrant by design)
           begin('ui: npm run test:smoke (build + @smoke e2e through the queue helper)')
-          await run(log, 'npm', ['run', 'test:smoke'], { cwd: uiDir, timeout: 420_000, extraEnv: { E2E_PORT: String(port + 2), WRANGLER_SEND_METRICS: 'false' } })
+          await run(log, 'npm', ['run', 'test:smoke'], { cwd: uiDir, timeout: 420_000, extraEnv: { WRANGLER_SEND_METRICS: 'false' } })
         } else {
           begin('ui: playwright e2e')
-          await run(log, 'npx', ['playwright', 'test'], { cwd: uiDir, timeout: 300_000, extraEnv: { E2E_PORT: String(port + 2), WRANGLER_SEND_METRICS: 'false' } })
+          await run(log, 'npx', ['playwright', 'test'], { cwd: uiDir, timeout: 300_000, extraEnv: { WRANGLER_SEND_METRICS: 'false' } })
         }
       }
     }

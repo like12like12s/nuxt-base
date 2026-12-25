@@ -189,8 +189,8 @@ playbooks/              add-resource.md · add-page.md · add-job.md — copied 
 presets/deploy/<name>/  preset.json + files/         cf-pages · container · pm2
 runtime/                files copied byte for byte into apps and locked: runtime/<area>/* -> src/kit/<area>/*
                         (api · db · auth · trace · security · jobs · notify · testing; testing/e2e.ts and
-                        testing/layout-*.ts -> the UI's tests/kit/, testing/heavy-run-global-setup.mjs -> the UI's scripts/lib/ (from the nuxt-app
-                        kind), og/og.ts -> the UI's server/kit/, ui/api-error.ts -> the UI's app/utils/),
+                        testing/layout-*.ts -> the UI's tests/kit/, testing/heavy-run-global-setup.mjs and
+                        testing/e2e-port.mjs -> the UI's scripts/lib/ (from the nuxt-app kind), og/og.ts -> the UI's server/kit/, ui/api-error.ts -> the UI's app/utils/),
                         project/gate-ci.mjs -> scripts/
 tests/                  *.spec.ts (unit, in `npm run gate`) · kit-gate.mjs + combos.mjs (`npm run gate:kit`)
 ```
@@ -236,7 +236,7 @@ Rules that keep the output deterministic — **same inputs, byte-identical outpu
   `package.json` fragments merge key by key and the later unit wins; dependency maps are written sorted.
 - Templates may use `{{kit.<var>}}` only (Vue's own `{{ }}` is untouched). An unknown variable is an error. Variables:
   `name title description titleJson descriptionJson kind lang kitVersion layerRef modules db deploy port uiPort apiPort
-  e2ePort apiDir uiDir dir registry deployHost deployDomain deployUser mysqlHost dbName databaseUrlExample rateLimitDefault
+  apiDir uiDir dir registry deployHost deployDomain deployUser mysqlHost dbName databaseUrlExample rateLimitDefault
   services nuxtConfig generatedEnvLine
   usageSections`. Use the `*Json` forms inside source code — they are quoted and escaped.
 - No clock, no randomness, no environment lookups in a template or in `lib/compose.mjs`.
@@ -327,8 +327,8 @@ written for an agent working inside the project, where it lands as `.memory/docs
 
 ```
 nuxt-app    Nuxt 4 SPA extending the layer by git tag · DESIGN.md · vitest (nuxt env) · playwright e2e against the
-            built app that fails on any pageerror / console error, served on the project's own e2e port (UI port
-            + 10000; `E2E_PORT` overrides) so two projects can run e2e at once · test tiers (GATE.md): gate =
+            built app that fails on any pageerror / console error, served on a free port per run (`E2E_PORT`
+            pins it) so two projects, or two checkouts of one, can run e2e at once · test tiers (GATE.md): gate =
             arch guards + typecheck + lint + unit (no build, no browser) / test:smoke = build + the @smoke e2e / gate:full =
             gate + all e2e · every playwright run queues host-wide through the locked heavy-run helper (globalSetup;
             exit 75 = queue full = not run) · tests/tiers.json (exclusive) maps changed paths to specs · security
