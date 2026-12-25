@@ -5,8 +5,9 @@
 // lock cannot give that: Playwright starts `webServer` before `globalSetup`, so the port is taken before any lock is
 // held. The first load of playwright.config.ts picks the port and leaves it in the env; the worker processes load the
 // config again and read the same one. E2E_PORT set by the caller pins it.
-// The port is probed, then bound by the web server a moment later: a process that takes it in between makes the run
-// stop with "already used" (reuseExistingServer is false) — run it again.
+// Two runs on one port is worse than a failed start: the second server exits on EADDRINUSE, Playwright finds the first
+// one answering, and the run passes against the other checkout's build. So runs that start together must never get the
+// same candidate — see STRIDE. Pin E2E_PORT to a port nobody else pins.
 import { createServer } from 'node:net'
 
 // 61000+ lies above Linux's ephemeral range (no outgoing connection takes a port there; macOS's range includes it) and
@@ -14,6 +15,9 @@ import { createServer } from 'node:net'
 const BASE = 61000
 const SPREAD = 4000
 const ATTEMPTS = 50
+// Step past a busy port. Runs started together have pids a few apart: with a step of 1 a run that skips a busy port
+// would land on its neighbour's, probed free but not bound yet.
+const STRIDE = 97
 
 /** Can a server listen on `port` right now — i.e. nothing holds it on any interface? */
 export function isFree(port, host = '0.0.0.0') {
@@ -29,11 +33,11 @@ export function isFree(port, host = '0.0.0.0') {
 export async function e2ePort(env = process.env, { pid = process.pid, probe = isFree } = {}) {
   const pinned = Number(env.E2E_PORT)
   if (pinned) return pinned
-  const start = BASE + (pid % SPREAD)
-  for (let port = start; port < start + ATTEMPTS; port++) {
+  for (let i = 0; i < ATTEMPTS; i++) {
+    const port = BASE + ((pid + i * STRIDE) % SPREAD)
     if (!(await probe(port))) continue
     env.E2E_PORT = String(port)
     return port
   }
-  throw new Error(`e2e: no free port in ${start}-${start + ATTEMPTS - 1} — set E2E_PORT`)
+  throw new Error(`e2e: no free port in ${BASE}-${BASE + SPREAD - 1} (${ATTEMPTS} tried) — set E2E_PORT`)
 }

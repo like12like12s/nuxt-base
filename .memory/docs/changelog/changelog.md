@@ -18,6 +18,8 @@ description: Change history of nuxt-base (newest first)
 ### t5516 — kit: every e2e run of a scaffolded app picks its own free port
 - The port was fixed per project (UI port + 10000), so two checkouts of one app verified at once collided: Playwright starts `webServer` before
   `globalSetup`, where the heavy-run lock is taken. Same cause as t5504 in this repo.
+- Measured with two copies of one built app on one port: the second server exits on EADDRINUSE, Playwright finds the first one answering, and
+  both runs pass — the second one tested the other checkout's build. So the old port could give a false green, not only a false red.
 - New locked file `scripts/lib/e2e-port.mjs` (kit `runtime/testing/e2e-port.mjs`); the `playwright.config.ts` template calls it. `E2E_PORT` still pins a port.
   This repo uses the same file now (its own copy is gone, `NB_E2E_PORT` is now `E2E_PORT`), and the kit gate takes `isFree` from it.
 - Existing apps: `scaffold update` brings the file; the config line is app-owned (kit/UPGRADING.md).

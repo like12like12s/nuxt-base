@@ -15,8 +15,14 @@ describe('e2ePort', () => {
     const port = await e2ePort(env, { pid: 100, probe: free })
     expect(await e2ePort(env, { pid: 200, probe: free })).toBe(port)
   })
-  it('skips a port another process holds', async () => {
-    expect(await e2ePort({}, { pid: 100, probe: async (p: number) => p !== 61100 })).toBe(61101)
+  it('skips a port another process holds, and does not land on the one of a run started next to it', async () => {
+    const probe = async (p: number) => p !== 61100
+    const skipped = await e2ePort({}, { pid: 100, probe })
+    expect(skipped).not.toBe(61100)
+    for (let pid = 101; pid < 150; pid++) expect(await e2ePort({}, { pid, probe })).not.toBe(skipped)
+  })
+  it('stays inside 61000-64999 when it wraps', async () => {
+    expect(await e2ePort({}, { pid: 3999, probe: async (p: number) => p !== 64999 })).toBe(61096)
   })
   it('honours a pinned port without probing', async () => {
     expect(await e2ePort({ E2E_PORT: '3518' }, { probe: async () => false })).toBe(3518)
