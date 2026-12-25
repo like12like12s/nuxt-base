@@ -5,9 +5,12 @@
 // lock cannot give that: Playwright starts `webServer` before `globalSetup`, so the port is taken before any lock is
 // held. The first load of playwright.config.ts picks the port and leaves it in the env; the worker processes load the
 // config again and read the same one. E2E_PORT set by the caller pins it.
+// The port is probed, then bound by the web server a moment later: a process that takes it in between makes the run
+// stop with "already used" (reuseExistingServer is false) — run it again.
 import { createServer } from 'node:net'
 
-// 61000+ lies above Linux's ephemeral range (no outgoing connection takes a port there) and above usual service ports.
+// 61000+ lies above Linux's ephemeral range (no outgoing connection takes a port there; macOS's range includes it) and
+// above usual service ports.
 const BASE = 61000
 const SPREAD = 4000
 const ATTEMPTS = 50
