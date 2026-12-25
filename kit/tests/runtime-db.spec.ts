@@ -743,7 +743,7 @@ describe('db commands', () => {
       const dir = join(dirname(file), 'backups')
       mkdirSync(dir)
       const name = (day: number) => `${basename(file)}.202001${day}T000000000Z.bak`
-      const good = (path: string) => { const db = new DatabaseSync(path); db.exec('create table t (x)'); db.close() }
+      const good = (path: string) => { const db = new DatabaseSync(path); db.exec('create table kysely_migration (name)'); db.close() }
       for (const day of days) good(join(dir, name(day)))
       return { database, file, dir, name, left: () => readdirSync(dir).sort() }
     }
@@ -756,7 +756,7 @@ describe('db commands', () => {
       expect(backupsToPrune([old, newest], 'app.db', 0)).toEqual([])
       const others = ['jobs.db.20250101T000000000Z.bak', 'my-app.db.20250101T000000000Z.bak', 'app.db.before-rename.bak', `${old}.gz`, 'app.db']
       expect(backupsToPrune([...others, old, newest], 'app.db', 1)).toEqual([old])
-      expect(backupsToPrune([`${old}.partial`, `${old}.partial-journal`, mid, newest], 'app.db', 1)).toEqual([mid])
+      expect(backupsToPrune([`${old}.partial`, mid, newest], 'app.db', 1)).toEqual([mid])
     })
 
     it('counts only good backups, and asks about no more of them than it has to', () => {
@@ -820,13 +820,30 @@ describe('db commands', () => {
       expect(await run('migrate', 'up', '--no-backup')).toBe(0)
       expect(left()).toEqual([name(10), name(11), name(12)])
       expect(lines.filter((l) => l.startsWith('backup not counted'))).toEqual([
-        expect.stringMatching(`${name(12)}: backup verification failed`), `backup not counted: ${name(11)}: the file is empty`,
+        expect.stringMatching(`${name(12)}: backup verification failed`), `backup not counted: ${name(11)}: backup verification failed: no table kysely_migration`,
       ])
       // a good backup newer than the broken ones: now they go too
       expect(await run('migrate', 'down')).toBe(0)
       expect(await run('migrate', 'up', '--no-backup')).toBe(0)
       expect(left()).toHaveLength(1)
       expect(left()[0]).not.toMatch(/202001/)
+    })
+
+    it('a healthy database without the migration table is no backup: it does not push out a good one', async () => {
+      const { database, dir, name, left } = await setup([10])
+      const noTables = new DatabaseSync(join(dir, name(11)))
+      noTables.exec('PRAGMA user_version = 1') // a file copy that missed the WAL: a header and nothing else
+      noTables.close()
+      expect(() => verifySqliteFile(join(dir, name(11)))).not.toThrow()
+      expect(await cli(database, { DB_BACKUPS_KEEP: '1' }).run('migrate', 'up', '--no-backup')).toBe(0)
+      expect(left()).toEqual([name(10), name(11)])
+    })
+
+    it('files SQLite left next to an old backup go with it', async () => {
+      const { database, dir, name, left } = await setup([10, 11])
+      for (const suffix of ['-journal', '-wal', '-shm']) for (const day of [10, 11]) writeFileSync(join(dir, name(day) + suffix), '')
+      expect(await cli(database, { DB_BACKUPS_KEEP: '1' }).run('migrate', 'up', '--no-backup')).toBe(0)
+      expect(left()).toEqual(['', '-journal', '-shm', '-wal'].map((suffix) => name(11) + suffix))
     })
 
     it('verifying a copy of a WAL database leaves no -wal or -shm file next to it', async () => {
@@ -847,12 +864,14 @@ describe('db commands', () => {
           utimesSync(join(dir, partial), at, at)
           return partial
         }
-        const abandoned = [leave(`${name(10)}.partial`, 25), leave(`${name(10)}.partial-journal`, 25)]
-        const kept = [leave(`${name(11)}.partial`, 23), leave('jobs.db.20200110T000000000Z.bak.partial', 25), leave('by-hand.partial', 25)]
+        const abandoned = leave(`${name(10)}.partial`, 25)
+        leave(`${name(10)}.partial-journal`, 25)
+        // a running backup writes its journal once, at the start: only the age of the copy itself counts
+        const kept = [leave(`${name(11)}.partial`, 23), leave(`${name(11)}.partial-journal`, 25), leave('jobs.db.20200110T000000000Z.bak.partial', 25), leave('by-hand.partial', 25)]
         const { run, lines } = cli(database, env)
         expect(await run('migrate', 'up', '--no-backup')).toBe(0)
         expect(left()).toEqual([name(12), ...kept].sort())
-        expect(lines.filter((l) => l.startsWith('unfinished'))).toEqual(abandoned.map((n) => `unfinished backup removed: ${n}`))
+        expect(lines.filter((l) => l.startsWith('unfinished'))).toEqual([`unfinished backup removed: ${abandoned}`])
       }
     })
 

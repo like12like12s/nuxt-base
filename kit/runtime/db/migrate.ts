@@ -101,9 +101,9 @@ export class BackupError extends Error {
 
 /**
  * Open a SQLite file nobody writes to (a backup) read-only and run `PRAGMA integrity_check`. Throws BackupError unless
- * it answers `ok`. `immutable`: a copy of a WAL database would otherwise get -wal and -shm files next to it, which stay.
+ * it answers `ok`, or when `table` is given and missing. `immutable`: a copy of a WAL database would otherwise get -wal and -shm files next to it, which stay.
  */
-export function verifySqliteFile(file: string): void {
+export function verifySqliteFile(file: string, table?: string): void {
   let verdict: string
   try {
     const url = pathToFileURL(file)
@@ -111,6 +111,7 @@ export function verifySqliteFile(file: string): void {
     const copy = new DatabaseSync(url, { readOnly: true })
     try {
       verdict = (copy.prepare('PRAGMA integrity_check').all() as { integrity_check?: string }[]).map((row) => row.integrity_check).join('; ')
+      if (verdict === 'ok' && table && !copy.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(table)) verdict = `no table ${table}`
     } finally {
       copy.close()
     }
@@ -153,7 +154,7 @@ export async function backupSqlite(database: Database<any>, stamp: string): Prom
 }
 
 /** What follows `<database file name>.` in the names backupSqlite gives: stamp, serial, and the ending of an unfinished copy. */
-const BACKUP_NAME = /^(\d{8}T\d{9}Z)(?:-(\d+))?\.bak(\.partial(?:-journal)?)?$/
+const BACKUP_NAME = /^(\d{8}T\d{9}Z)(?:-(\d+))?\.bak(\.partial)?$/
 
 /** `name` as a backup of `file`, or null: two databases may share a folder, and a copy somebody named by hand is theirs. */
 function parseBackupName(name: string, file: string) {
@@ -185,6 +186,8 @@ export function backupsToPrune(names: readonly string[], file: string, keep: num
 
 /** An unfinished copy untouched for this long belongs to a killed process: a running backup keeps writing to its file. */
 const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000
+/** What SQLite may have left next to a copy: a killed VACUUM INTO its -journal, a reader of a WAL copy the other two. */
+const SIDECARS = ['-journal', '-wal', '-shm']
 
 /**
  * Housekeeping of the SQLite backups; says what it did. Deletes the unfinished copies a killed backup left behind (they
@@ -200,6 +203,7 @@ export function pruneBackups(database: Database<any>, keep: number, out: (line: 
   const remove = (name: string, what: string) => {
     try {
       unlinkSync(join(dir, name))
+      for (const suffix of SIDECARS) rmSync(join(dir, name + suffix), { force: true })
       out(`${what} removed: ${name}`)
     } catch (error) {
       out(`${what} not removed: ${name}: ${reason(error)}`)
@@ -211,9 +215,9 @@ export function pruneBackups(database: Database<any>, keep: number, out: (line: 
   }
   const isGood = (name: string) => {
     try {
-      // To SQLite an empty file is a healthy database; older kits left one behind when a backup failed.
-      if (!statSync(join(dir, name)).size) throw new BackupError('the file is empty')
-      verifySqliteFile(join(dir, name))
+      // To SQLite a file without any table is a healthy database, and older kits left such copies (a failed backup, a
+      // file copy that missed the WAL). A backup is only taken of a migrated database, so a real one has this table.
+      verifySqliteFile(join(dir, name), MIGRATION_TABLE)
       return true
     } catch (error) {
       out(`backup not counted: ${name}: ${reason(error)}`)

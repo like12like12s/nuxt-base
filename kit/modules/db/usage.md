@@ -34,7 +34,9 @@ npm run db:check                # exit 0 only when database == code (what /healt
   `backup`).
   - Retention (SQLite): every backup is kept until you set `DB_BACKUPS_KEEP=<n>` in the environment of the db commands
     (the container's `.env`). Then each successful `migrate up` and `predeploy` keeps the newest n backups of this
-    database file and deletes the older ones for good, logging each name. Empty or `0` = keep all; a value that is not a
+    database file and deletes the older ones for good, logging each name. Only backups that verify
+    count: a broken one is logged and stays until n good ones are newer, so more than n files can remain. To find out, a
+    prune that has more than n files reads the newest ones whole. The same step deletes a `.bak.partial` untouched for a day (a backup that was killed), without a limit too. Empty or `0` = keep all; a value that is not a
     whole number deletes nothing and says so. `migrate down` deletes nothing, but its own backup counts at the next `up` or
     deploy: do not set a very small number, and move the backup from before a bad release away before you go on. A copy that must stay: rename it or move it out of `data/backups/`. An app
     with its own settings store passes `backupsKeep: () => number` to `runDbCli` instead. MySQL: your dump command owns its files.

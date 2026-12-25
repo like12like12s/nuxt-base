@@ -15,7 +15,7 @@
 // backup was taken some other way. A database that has never been migrated holds nothing to back up.
 // SQLite backups pile up unless the owner sets a limit: DB_BACKUPS_KEEP=<n> keeps the newest n and deletes older ones
 // after a migrate up or predeploy that succeeded. Not after a failure or a `down`: whoever steps back may need every
-// copy. Empty / 0 = keep all. Only copies that verify count towards n. Whatever n is, the same step deletes the
+// copy. Empty / 0 = keep all. Only copies that verify count towards n. With any valid n, 0 too, the same step deletes the
 // unfinished copy (.bak.partial) of a backup that was killed more than a day ago.
 // Exit codes: 0 ok · 1 failed / not in sync · 2 usage · 3 refused (no backup).
 import { spawnSync } from 'node:child_process'

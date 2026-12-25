@@ -7,10 +7,12 @@ description: Change history of nuxt-base (newest first)
 ### t5526 — kit db: pruning counts only backups that verify, and clears up after a killed backup
 - `pruneBackups` verifies backups newest first until it has `DB_BACKUPS_KEEP` good ones and deletes only what is older. Before, a broken non-empty `.bak` of an older kit
   counted as one of the newest and pushed out a good one. Fewer good ones than the limit = nothing deleted; a broken one is named in the output and goes once enough good ones are newer.
-- `.bak.partial` and `.bak.partial-journal` of this database untouched for over a day are deleted, with or without a limit: a backup killed by SIGKILL/OOM never reaches the clean-up in `backupSqlite`
+- `.bak.partial` (and its `-journal`) of this database untouched for over a day is deleted, with any valid limit or none: a backup killed by SIGKILL/OOM never reaches the clean-up in `backupSqlite`
   (measured: `kill -9` during `VACUUM INTO` leaves both files).
 - `verifySqliteFile` opens the copy `immutable`: checking a file copy of a WAL database (kits before the `VACUUM INTO` backup) left `-wal` and `-shm` files next to it.
 - Cost: nothing is verified while there are no more backups than the limit, so a deploy without a new backup does not read them.
+- Blind review (1 important, 4 nits, all fixed): a copy without any table passes `integrity_check` (the file copy of v0.2.0 made one when a reader held the WAL), so a counted
+  backup must also hold `kysely_migration`; `-journal`/`-wal`/`-shm` next to a deleted backup go with it.
 - UPGRADING 0.5.25 -> 0.5.26: the advice to delete broken `.bak` files by hand is gone.
 
 ### t5504 — two checkouts can be verified at the same time
