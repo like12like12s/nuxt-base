@@ -5,7 +5,7 @@ description: Change history of nuxt-base (newest first)
 # nuxt-base — Changelog
 
 ### t5526 — kit db: pruning counts only backups that verify, and clears up after a killed backup
-- `pruneBackups` verifies backups newest first until it has `DB_BACKUPS_KEEP` good ones and deletes only what is older. Before, a broken non-empty `.bak` of an older kit
+- Released in **v0.5.27**. `pruneBackups` verifies backups newest first until it has `DB_BACKUPS_KEEP` good ones and deletes only what is older. Before, a broken non-empty `.bak` of an older kit
   counted as one of the newest and pushed out a good one. Fewer good ones than the limit = nothing deleted; a broken one is named in the output and goes once enough good ones are newer.
 - `.bak.partial` (and its `-journal`) of this database untouched for over a day is deleted, with any valid limit or none: a backup killed by SIGKILL/OOM never reaches the clean-up in `backupSqlite`
   (measured: `kill -9` during `VACUUM INTO` leaves both files).
