@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { pathToFileURL } from 'node:url'
 import { sql, type Kysely } from 'kysely'
 import { Migrator, NO_MIGRATIONS, type Migration, type MigrationResult } from 'kysely/migration'
 import { isMemory, type Database } from './connect.js'
@@ -98,11 +99,16 @@ export class BackupError extends Error {
   }
 }
 
-/** Open a SQLite file read-only and run `PRAGMA integrity_check`. Throws BackupError unless it answers `ok`. */
+/**
+ * Open a SQLite file nobody writes to (a backup) read-only and run `PRAGMA integrity_check`. Throws BackupError unless
+ * it answers `ok`. `immutable`: a copy of a WAL database would otherwise get -wal and -shm files next to it, which stay.
+ */
 export function verifySqliteFile(file: string): void {
   let verdict: string
   try {
-    const copy = new DatabaseSync(file, { readOnly: true })
+    const url = pathToFileURL(file)
+    url.searchParams.set('immutable', '1')
+    const copy = new DatabaseSync(url, { readOnly: true })
     try {
       verdict = (copy.prepare('PRAGMA integrity_check').all() as { integrity_check?: string }[]).map((row) => row.integrity_check).join('; ')
     } finally {
@@ -146,45 +152,81 @@ export async function backupSqlite(database: Database<any>, stamp: string): Prom
   return copy
 }
 
-/**
- * Names of the backups of `file` (a database file name) beyond the newest `keep`, oldest first; `keep` 0 = keep all.
- * Only names backupSqlite gives this very file count: two databases may share a folder, and a copy somebody named by
- * hand is theirs. Age is the stamp in the name — a restore or a copy changes the file time.
- */
-export function backupsToPrune(names: readonly string[], file: string, keep: number): string[] {
-  if (keep <= 0) return []
-  return names
-    .flatMap((name) => {
-      const [, stamp, n] = (name.startsWith(`${file}.`) && /^(\d{8}T\d{9}Z)(?:-(\d+))?\.bak$/.exec(name.slice(file.length + 1))) || []
-      return stamp ? [{ name, stamp, n: Number(n ?? 0) }] : []
-    })
-    .sort((a, b) => a.stamp.localeCompare(b.stamp) || a.n - b.n)
-    .slice(0, -keep)
-    .map((backup) => backup.name)
+/** What follows `<database file name>.` in the names backupSqlite gives: stamp, serial, and the ending of an unfinished copy. */
+const BACKUP_NAME = /^(\d{8}T\d{9}Z)(?:-(\d+))?\.bak(\.partial(?:-journal)?)?$/
+
+/** `name` as a backup of `file`, or null: two databases may share a folder, and a copy somebody named by hand is theirs. */
+function parseBackupName(name: string, file: string) {
+  const [, stamp, n, partial] = (name.startsWith(`${file}.`) && BACKUP_NAME.exec(name.slice(file.length + 1))) || []
+  return stamp ? { name, stamp, n: Number(n ?? 0), partial: partial !== undefined } : null
 }
 
 /**
- * Deletes the SQLite backups beyond the newest `keep` (0 = keep all) and says what it did. Never throws: it runs in the
- * step a deploy waits for, and a file that cannot be deleted must stop neither the deploy nor the other deletions.
+ * Names of the backups of `file` (a database file name) older than the newest `keep` good ones, oldest first; `keep`
+ * 0 = keep all. A backup `isGood` rejects takes no place in the count, so it never pushes out a good one; it goes once
+ * enough good ones are newer. `isGood` is asked newest first and only as often as needed — it may read the whole file.
+ * Age is the stamp in the name — a restore or a copy changes the file time.
+ */
+export function backupsToPrune(names: readonly string[], file: string, keep: number, isGood: (name: string) => boolean = () => true): string[] {
+  if (keep <= 0) return []
+  const backups = names
+    .flatMap((name) => parseBackupName(name, file) ?? [])
+    .filter((backup) => !backup.partial)
+    .sort((a, b) => a.stamp.localeCompare(b.stamp) || a.n - b.n)
+    .map((backup) => backup.name)
+  if (backups.length <= keep) return []
+  let oldestKept = backups.length
+  for (let good = 0; good < keep; ) {
+    if (--oldestKept < 0) return [] // fewer good ones than wanted
+    if (isGood(backups[oldestKept]!)) good++
+  }
+  return backups.slice(0, oldestKept)
+}
+
+/** An unfinished copy untouched for this long belongs to a killed process: a running backup keeps writing to its file. */
+const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Housekeeping of the SQLite backups; says what it did. Deletes the unfinished copies a killed backup left behind (they
+ * are no backups, so `keep` does not matter) and the backups older than the newest `keep` that verify (0 = keep all).
+ * Never throws: it runs in the step a deploy waits for, and a file that cannot be deleted must stop neither the deploy
+ * nor the other deletions.
  */
 export function pruneBackups(database: Database<any>, keep: number, out: (line: string) => void): void {
-  if (keep <= 0 || database.target.dialect !== 'sqlite' || isMemory(database.target)) return
+  if (database.target.dialect !== 'sqlite' || isMemory(database.target)) return
+  const file = basename(database.target.file)
   const dir = join(dirname(database.target.file), 'backups')
   const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
+  const remove = (name: string, what: string) => {
+    try {
+      unlinkSync(join(dir, name))
+      out(`${what} removed: ${name}`)
+    } catch (error) {
+      out(`${what} not removed: ${name}: ${reason(error)}`)
+    }
+  }
+  const isAbandoned = (name: string) => {
+    const written = statSync(join(dir, name), { throwIfNoEntry: false })?.mtimeMs
+    return written !== undefined && Date.now() - written > ABANDONED_AFTER_MS
+  }
+  const isGood = (name: string) => {
+    try {
+      // To SQLite an empty file is a healthy database; older kits left one behind when a backup failed.
+      if (!statSync(join(dir, name)).size) throw new BackupError('the file is empty')
+      verifySqliteFile(join(dir, name))
+      return true
+    } catch (error) {
+      out(`backup not counted: ${name}: ${reason(error)}`)
+      return false
+    }
+  }
   try {
     if (!existsSync(dir)) return // no backup was ever taken
-    // Older kits left an empty .bak behind when a backup failed: it holds nothing, so it takes no place in the count.
-    const backups = readdirSync(dir).filter((name) => statSync(join(dir, name), { throwIfNoEntry: false })?.size)
-    const old = backupsToPrune(backups, basename(database.target.file), keep)
+    const names = readdirSync(dir)
+    for (const name of names) if (parseBackupName(name, file)?.partial && isAbandoned(name)) remove(name, 'unfinished backup')
+    const old = backupsToPrune(names, file, keep, isGood)
     if (old.length) out(`backups: keeping the newest ${keep}`)
-    for (const name of old) {
-      try {
-        unlinkSync(join(dir, name))
-        out(`backup removed: ${name}`)
-      } catch (error) {
-        out(`backup not removed: ${name}: ${reason(error)}`)
-      }
-    }
+    for (const name of old) remove(name, 'backup')
   } catch (error) {
     out(`backups not pruned: ${reason(error)}`)
   }

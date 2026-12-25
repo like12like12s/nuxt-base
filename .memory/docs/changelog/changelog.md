@@ -4,6 +4,15 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5526 — kit db: pruning counts only backups that verify, and clears up after a killed backup
+- `pruneBackups` verifies backups newest first until it has `DB_BACKUPS_KEEP` good ones and deletes only what is older. Before, a broken non-empty `.bak` of an older kit
+  counted as one of the newest and pushed out a good one. Fewer good ones than the limit = nothing deleted; a broken one is named in the output and goes once enough good ones are newer.
+- `.bak.partial` and `.bak.partial-journal` of this database untouched for over a day are deleted, with or without a limit: a backup killed by SIGKILL/OOM never reaches the clean-up in `backupSqlite`
+  (measured: `kill -9` during `VACUUM INTO` leaves both files).
+- `verifySqliteFile` opens the copy `immutable`: checking a file copy of a WAL database (kits before the `VACUUM INTO` backup) left `-wal` and `-shm` files next to it.
+- Cost: nothing is verified while there are no more backups than the limit, so a deploy without a new backup does not read them.
+- UPGRADING 0.5.25 -> 0.5.26: the advice to delete broken `.bak` files by hand is gone.
+
 ### t5504 — two checkouts can be verified at the same time
 - `spa-generate.spec` builds in a buildDir named after its own temp output and removes it; its two generates now run at once, so a shared buildDir turns it red (it did: "Another Nuxt build is already running").
 - e2e: each playwright run picks a free port from 61000 up (`scripts/lib/e2e-port.mjs`, `NB_E2E_PORT` pins one). The per-project heavy-run lock never protected the fixed 3518: Playwright starts `webServer` before `globalSetup`, where the lock is taken.

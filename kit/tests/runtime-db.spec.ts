@@ -2,7 +2,7 @@
 // The locked data layer (kit/runtime/db/**) at the source. Everything dialect-dependent runs on SQLite always and on
 // MySQL when TEST_MYSQL_URL points at a server where `test_*` schemas may be created (the kit gate provides one).
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -743,8 +743,9 @@ describe('db commands', () => {
       const dir = join(dirname(file), 'backups')
       mkdirSync(dir)
       const name = (day: number) => `${basename(file)}.202001${day}T000000000Z.bak`
-      for (const day of days) writeFileSync(join(dir, name(day)), 'backup')
-      return { database, dir, name, left: () => readdirSync(dir).sort() }
+      const good = (path: string) => { const db = new DatabaseSync(path); db.exec('create table t (x)'); db.close() }
+      for (const day of days) good(join(dir, name(day)))
+      return { database, file, dir, name, left: () => readdirSync(dir).sort() }
     }
 
     it('picks the oldest by stamp then serial, of this database file only', () => {
@@ -755,6 +756,21 @@ describe('db commands', () => {
       expect(backupsToPrune([old, newest], 'app.db', 0)).toEqual([])
       const others = ['jobs.db.20250101T000000000Z.bak', 'my-app.db.20250101T000000000Z.bak', 'app.db.before-rename.bak', `${old}.gz`, 'app.db']
       expect(backupsToPrune([...others, old, newest], 'app.db', 1)).toEqual([old])
+      expect(backupsToPrune([`${old}.partial`, `${old}.partial-journal`, mid, newest], 'app.db', 1)).toEqual([mid])
+    })
+
+    it('counts only good backups, and asks about no more of them than it has to', () => {
+      const names = [1, 2, 3, 4, 5].map((day) => `app.db.2026010${day}T000000000Z.bak`)
+      const prune = (keep: number, ...broken: number[]) => {
+        const asked: number[] = []
+        const old = backupsToPrune(names, 'app.db', keep, (name) => { const day = names.indexOf(name) + 1; asked.push(day); return !broken.includes(day) })
+        return { old: old.map((name) => names.indexOf(name) + 1), asked }
+      }
+      expect(prune(2)).toEqual({ old: [1, 2, 3], asked: [5, 4] })
+      expect(prune(2, 5)).toEqual({ old: [1, 2], asked: [5, 4, 3] })
+      expect(prune(1, 2, 3)).toEqual({ old: [1, 2, 3, 4], asked: [5] })
+      expect(prune(2, 2, 3, 4, 5)).toEqual({ old: [], asked: [5, 4, 3, 2, 1] })
+      expect(prune(5, 5)).toEqual({ old: [], asked: [] })
     })
 
     it('keeps everything unless DB_BACKUPS_KEEP is set', async () => {
@@ -782,7 +798,7 @@ describe('db commands', () => {
       expect(left()).not.toContain(name(12))
     })
 
-    it('a failed backup leaves no file, and an empty leftover of an older kit takes no place in the count', async () => {
+    it('a failed backup leaves no file, and a broken or empty leftover of an older kit takes no place in the count', async () => {
       const { database, dir, name, left } = await setup([10])
       const failAfterWrite = (damage: (file: string) => void) => ({
         ...database,
@@ -798,9 +814,46 @@ describe('db commands', () => {
       await expect(backupSqlite(failAfterWrite(() => { throw new Error('disk is full') }), now())).rejects.toThrow('backup failed: disk is full')
       expect(left()).toEqual([name(10)])
 
-      for (const day of [11, 12]) writeFileSync(join(dir, name(day)), '')
+      writeFileSync(join(dir, name(11)), '')
+      writeFileSync(join(dir, name(12)), readFileSync(join(dir, name(10))).subarray(0, 4096)) // cut off by a full disk
+      const { run, lines } = cli(database, { DB_BACKUPS_KEEP: '1' })
+      expect(await run('migrate', 'up', '--no-backup')).toBe(0)
+      expect(left()).toEqual([name(10), name(11), name(12)])
+      expect(lines.filter((l) => l.startsWith('backup not counted'))).toEqual([
+        expect.stringMatching(`${name(12)}: backup verification failed`), `backup not counted: ${name(11)}: the file is empty`,
+      ])
+      // a good backup newer than the broken ones: now they go too
+      expect(await run('migrate', 'down')).toBe(0)
+      expect(await run('migrate', 'up', '--no-backup')).toBe(0)
+      expect(left()).toHaveLength(1)
+      expect(left()[0]).not.toMatch(/202001/)
+    })
+
+    it('verifying a copy of a WAL database leaves no -wal or -shm file next to it', async () => {
+      const { database, file, dir, name, left } = await setup([10])
+      await sql`PRAGMA wal_checkpoint(TRUNCATE)`.execute(database.db)
+      copyFileSync(file, join(dir, name(11)))
+      expect(readFileSync(join(dir, name(11)))[18]).toBe(2) // the header says WAL
       expect(await cli(database, { DB_BACKUPS_KEEP: '1' }).run('migrate', 'up', '--no-backup')).toBe(0)
-      expect(left()).toContain(name(10))
+      expect(left()).toEqual([name(11)])
+    })
+
+    it('the unfinished copy of a killed backup is removed after a day, of this database only, with or without a limit', async () => {
+      for (const env of [{}, { DB_BACKUPS_KEEP: '1' }]) {
+        const { database, dir, name, left } = await setup([12])
+        const leave = (partial: string, hoursAgo: number) => {
+          writeFileSync(join(dir, partial), 'half a copy')
+          const at = new Date(Date.now() - hoursAgo * 3_600_000)
+          utimesSync(join(dir, partial), at, at)
+          return partial
+        }
+        const abandoned = [leave(`${name(10)}.partial`, 25), leave(`${name(10)}.partial-journal`, 25)]
+        const kept = [leave(`${name(11)}.partial`, 23), leave('jobs.db.20200110T000000000Z.bak.partial', 25), leave('by-hand.partial', 25)]
+        const { run, lines } = cli(database, env)
+        expect(await run('migrate', 'up', '--no-backup')).toBe(0)
+        expect(left()).toEqual([name(12), ...kept].sort())
+        expect(lines.filter((l) => l.startsWith('unfinished'))).toEqual(abandoned.map((n) => `unfinished backup removed: ${n}`))
+      }
     })
 
     it('a failed migration or a failed check deletes nothing', async () => {
