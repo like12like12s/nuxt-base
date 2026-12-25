@@ -7,7 +7,7 @@
 // up, and with a free port per run (e2e-port.mjs) no later run fails on it.
 // The kernel closes the pipe Playwright holds on our stdin however Playwright ends: end of input = the runner is gone.
 import { spawn, spawnSync } from 'node:child_process'
-import { fstatSync } from 'node:fs'
+import { existsSync, fstatSync, readdirSync, readFileSync } from 'node:fs'
 
 const [command, ...args] = process.argv.slice(2)
 if (!command) {
@@ -23,10 +23,23 @@ child.once('error', (error) => {
 })
 child.once('exit', (code) => process.exit(code ?? 1))
 
+/** [pid, parent pid] of every process: from /proc on Linux (slim images have no `ps`), else from `ps`. */
+function procRows() {
+  return readdirSync('/proc').filter((name) => /^\d+$/.test(name)).flatMap((pid) => {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
+      return [[Number(pid), Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1])]] // the name may hold spaces
+    } catch { return [] } // ended meanwhile
+  })
+}
+function psRows() {
+  const { stdout } = spawnSync('ps', ['-Ao', 'pid=,ppid='], { encoding: 'utf8' })
+  return (stdout ?? '').trim().split('\n').map((line) => line.trim().split(/\s+/).map(Number))
+}
+
 /** Our descendants, parents first. The process group is not usable for this: started from a script it is the caller's. */
 function descendants() {
-  const { stdout } = spawnSync('ps', ['-Ao', 'pid=,ppid='], { encoding: 'utf8' })
-  const rows = (stdout ?? '').trim().split('\n').map((line) => line.trim().split(/\s+/).map(Number))
+  const rows = existsSync('/proc/self/stat') ? procRows() : psRows()
   const found = [process.pid]
   for (const parent of found) for (const [pid, ppid] of rows) if (ppid === parent) found.push(pid)
   return found.slice(1)
