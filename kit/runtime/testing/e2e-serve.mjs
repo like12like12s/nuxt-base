@@ -6,7 +6,7 @@
 // never gets there, and the server is in a process group of its own, so the signal does not reach it either: it stayed
 // up, and with a free port per run (e2e-port.mjs) no later run fails on it.
 // The kernel closes the pipe Playwright holds on our stdin however Playwright ends: end of input = the runner is gone.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { fstatSync } from 'node:fs'
 
 const [command, ...args] = process.argv.slice(2)
@@ -23,10 +23,24 @@ child.once('error', (error) => {
 })
 child.once('exit', (code) => process.exit(code ?? 1))
 
-// Only a pipe (a unix socket when Node made it) says anything about a runner: started by hand, stdin is a terminal or
-// /dev/null, and the group would be the caller's.
+/** Our descendants, parents first. The process group is not usable for this: started from a script it is the caller's. */
+function descendants() {
+  const { stdout } = spawnSync('ps', ['-Ao', 'pid=,ppid='], { encoding: 'utf8' })
+  const rows = (stdout ?? '').trim().split('\n').map((line) => line.trim().split(/\s+/).map(Number))
+  const found = [process.pid]
+  for (const parent of found) for (const [pid, ppid] of rows) if (ppid === parent) found.push(pid)
+  return found.slice(1)
+}
+
+function runnerGone() {
+  for (const pid of [...descendants(), child.pid]) {
+    try { process.kill(pid, 'SIGKILL') } catch { /* already gone */ }
+  }
+  process.exit(1)
+}
+
+// Only a pipe (a unix socket when Node made it) can end with a runner; a terminal or /dev/null says nothing.
 const stdin = fstatSync(0)
 if (process.platform !== 'win32' && (stdin.isFIFO() || stdin.isSocket())) {
-  const runnerGone = () => process.kill(0, 'SIGKILL')
   process.stdin.once('end', runnerGone).once('error', runnerGone).resume()
 }

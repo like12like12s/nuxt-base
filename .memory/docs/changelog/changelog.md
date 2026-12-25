@@ -10,6 +10,7 @@ description: Change history of nuxt-base (newest first)
 - New locked file `scripts/lib/e2e-serve.mjs` in front of `webServer.command`: Playwright holds a pipe on the server's stdin, and its end
   means the runner is gone, however it ended. This repo's own config uses it too. Existing apps: one config line (kit/UPGRADING.md).
 - Test: `kit/tests/e2e-serve.spec.ts` kills real playwright runs (SIGKILL, SIGTERM, SIGINT).
+- Blind review (1 yellow, 1 nit, fixed): the first version killed its process group, which is the caller's when a script pipes into it. It now stops only its own descendants.
 
 ### t5516 — kit: every e2e run of a scaffolded app picks its own free port
 - Released in **v0.5.28**. The port was fixed per project (UI port + 10000), so two checkouts of one app verified at once collided: Playwright starts `webServer` before

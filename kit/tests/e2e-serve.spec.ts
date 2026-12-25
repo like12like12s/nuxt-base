@@ -57,7 +57,17 @@ describe('e2e-serve', () => {
     expect((await once(p, 'exit'))[0]).toBe(7)
   })
 
-  it('started by hand (stdin is not a pipe) the server keeps running and the caller is not killed', async () => {
+  it('stops only the server when a script pipes into it: the script goes on', async () => {
+    const p = spawn('bash', ['-c', `( sleep 1 ) | "$0" "$1" sh -c 'echo "server $$"; sleep 60; true'; echo "script goes on"`, process.execPath, SERVE], { detached: true })
+    let out = ''
+    p.stdout.on('data', (d) => { out += d })
+    const pid = await serverPid(p)
+    expect(await once(p, 'exit')).toEqual([0, null])
+    expect(out).toContain('script goes on')
+    expect(alive(pid)).toBe(false)
+  })
+
+  it('started by hand (stdin is not a pipe) the server keeps running', async () => {
     const p = spawn(process.execPath, [SERVE, process.execPath, '-e', 'console.log("server " + process.pid); setInterval(() => {}, 1000)'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
     started.push(p.pid!)
     const pid = await serverPid(p)
