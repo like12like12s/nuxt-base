@@ -6,8 +6,9 @@
 // held. The first load of playwright.config.ts picks the port and leaves it in the env; the worker processes load the
 // config again and read the same one. E2E_PORT set by the caller pins it.
 // Two runs on one port is worse than a failed start: the second server exits on EADDRINUSE, Playwright finds the first
-// one answering, and the run passes against the other checkout's build. So runs that start together must never get the
-// same candidate — see STRIDE. Pin E2E_PORT to a port nobody else pins.
+// one answering, and the run passes against the other checkout's build. Runs with nearby pids
+// get different candidates (see STRIDE); two can still meet when their pids are equal mod SPREAD (or a multiple of
+// STRIDE apart, with busy ports between) and both probe before either server has bound the port. Pin E2E_PORT to a port nobody else pins.
 import { createServer } from 'node:net'
 
 // 61000+ lies above Linux's ephemeral range (no outgoing connection takes a port there; macOS's range includes it) and
