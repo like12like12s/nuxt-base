@@ -5,9 +5,12 @@ export interface SignInNoticeOptions {
   origin: string
   message?: string
   action?: string
+  close?: string
 }
 
 const ID = 'app-sign-in-notice'
+// Closed by the user: stays away until the next page load, or every poll of an app with some open routes would bring it back.
+let closed = false
 
 /** Where the button leads: a page load is what starts the login, on the address that has one. */
 export function signInUrl(origin: string, here: Pick<Location, 'pathname' | 'search' | 'hash'> = location): string {
@@ -16,7 +19,7 @@ export function signInUrl(origin: string, here: Pick<Location, 'pathname' | 'sea
 
 /** Call on every 401; a second call while it is shown does nothing. */
 export function showSignInNotice(options: SignInNoticeOptions): void {
-  if (typeof document === 'undefined' || document.getElementById(ID)) return
+  if (typeof document === 'undefined' || closed || document.getElementById(ID)) return
   const box = document.createElement('div')
   box.id = ID
   box.setAttribute('role', 'alert')
@@ -35,11 +38,18 @@ export function showSignInNotice(options: SignInNoticeOptions): void {
     if (location.origin === new URL(options.origin).origin) location.reload()
     else location.assign(signInUrl(options.origin))
   })
-  box.append(text, button)
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.setAttribute('aria-label', options.close ?? 'Close')
+  close.title = options.close ?? 'Close'
+  close.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
+  close.style.cssText = 'flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;margin-left:-.5rem;padding:0;border:0;background:none;color:rgb(161 161 170);cursor:pointer'
+  close.addEventListener('click', () => { closed = true; hideSignInNotice() })
+  box.append(text, button, close)
   document.body.append(box)
 }
 
-/** Call when an API request succeeds again (signed in from another tab). */
+/** Takes it away, e.g. when a request that got the 401 succeeds again. */
 export function hideSignInNotice(): void {
   if (typeof document !== 'undefined') document.getElementById(ID)?.remove()
 }

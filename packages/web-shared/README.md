@@ -72,7 +72,7 @@ function that takes it.
   `settledLayoutLint`, `testing/layout-sweep` `settledSweep`, `tooltipChecks`, `tapArea`. Source: `kit/runtime/testing/`; a project the kit made
   has them in `tests/kit/` and does not import them from here.
 - **signInNotice** — `showSignInNotice({ origin })` on a 401 of the app's own API: a floating "Session expired, sign in again" bar, once,
-  nothing moves and nothing reloads until the click. `hideSignInNotice()` on the next answer that is not a 401. For an app behind forward-auth SSO; it
+  nothing moves and nothing reloads until the click; closed by the user it stays away until the next page load. For an app behind forward-auth SSO; it
   replaces a token typed into the browser.
 - **ssoIdentity** (server) — `createSsoIdentity(process.env.SSO_HOP_SECRET)` → `(req.headers) => user | null`: believes `Remote-User` only with the
   secret the proxy adds as `X-Auth-Proxy-Secret`. `SSO_PRIVATE_HEADERS`: drop these when the app
