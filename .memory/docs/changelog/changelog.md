@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t5621 — web-shared 0.4.0: SSO identity (server) and sign-in notice (browser)
+- Released as web-shared **0.4.0** and layer **v0.5.30**. `ssoIdentity`: `Remote-User` counts only with the hop secret the proxy adds; no node import, so any server can use it. `signInNotice`: the floating "session expired" bar that replaces the token prompt.
+- Why: Pilot, pagewatch, ux-tracker and agent-monitor each had their own token box in the browser; the four move to SSO with one shared check instead of four copies.
+- Not the kit's `runtime/auth/proxy.ts`: that file is copied into kit-made projects and brings roles, presets and a source allowlist; none of these four servers was made by the kit.
+
 ### t5559 — kit: the e2e web server ends when its playwright run is killed
 - Released in **v0.5.29**. Playwright stops `webServer` from its own exit handler. SIGKILL and SIGTERM (what `timeout` sends) end it before that, and the server is
   in its own process group, so it stayed up. Seen after a cut-off verify run; since the port is free per run (t5516) no later run failed on it.
