@@ -104,10 +104,12 @@ export function clientKey(trust: RateLimitTrust = {}, onSharedPeer?: (peer: stri
   if (entries.length) {
     sources = new BlockList()
     for (const entry of entries) {
-      const [address = '', prefix] = entry.split('/')
+      const [address = '', ...rest] = entry.split('/')
+      const prefix = rest.length ? rest.join('/') : undefined
       const family = isIP(address)
-      const bits = prefix === undefined ? undefined : Number(prefix)
-      if (!family || (bits !== undefined && (!Number.isInteger(bits) || bits < 0 || bits > (family === 4 ? 32 : 128)))) throw new SecurityConfigError(`rate limit: "${entry}" is not an IP address or CIDR range`)
+      // Number('') is 0, and /0 trusts every address: the prefix must be digits, and all there is after the first slash (t6199).
+      const bits = prefix === undefined ? undefined : /^\d+$/.test(prefix) ? Number(prefix) : -1
+      if (!family || (bits !== undefined && (bits < 0 || bits > (family === 4 ? 32 : 128)))) throw new SecurityConfigError(`rate limit: "${entry}" is not an IP address or CIDR range`)
       if (bits === undefined) sources.addAddress(address, family === 4 ? 'ipv4' : 'ipv6')
       else sources.addSubnet(address, bits, family === 4 ? 'ipv4' : 'ipv6')
     }

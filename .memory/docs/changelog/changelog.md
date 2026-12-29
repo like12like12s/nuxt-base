@@ -4,6 +4,14 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6199 — kit auth: a trusted-proxy entry with an empty prefix is a config error
+- `192.0.2.10/` was read as `/0` (`Number('')` is 0), so every address counted as the trusted proxy. Three parsers had it: `runtime/auth/proxy.ts` (API),
+  `runtime/auth/bridge.ts` (UI server), `runtime/security/security.ts` (rate limit). The prefix must now be digits only and be all there is after the
+  first slash: `/abc` was already refused, `/1e1`, `/0x8` and `/8/16` were not. A written-out `/0` still works.
+- Sweep: `node:net` `BlockList` is used in these three files only (`isIP` also in `db/connect.ts`, which has no list of addresses). They stay separate copies: each is copied into projects on its own (security without auth, bridge into the UI).
+- Not caught earlier: the tests tried a bad address and `/33`, never an empty prefix. All three specs now run the same list of bad entries.
+- Existing apps: kit/UPGRADING.md (a deployed `.env` with such an entry stops the API at boot). Not released yet.
+
 ### t6082 — node-forge 1.4.3 -> 1.5.0 (high: GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr and six more; 1.4.6 is still affected)
 - Lockfile only, one entry; dev-only path `nuxt > @nuxt/nitro-server > nitropack > listhen` (self-signed certificate of the HTTPS dev server). listhen's own range `^1.4.0` allows it, so no override.
 - 1.5.0, not 1.6.0: it is the first version outside the advisory range, published two days before; 1.6.0 was hours old. Read before installing: the 1.4.3 -> 1.5.0 source diff has no new dependency or install script, same publisher.

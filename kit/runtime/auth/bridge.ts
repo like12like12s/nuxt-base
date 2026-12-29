@@ -85,14 +85,16 @@ const safeEqual = (a: string, b: string): boolean => timingSafeEqual(digest(a), 
 function matcher(entries: readonly string[]): (address: string | undefined) => boolean {
   const list = new BlockList()
   for (const entry of entries) {
-    const [address = '', prefix] = entry.split('/')
+    const [address = '', ...rest] = entry.split('/')
+    const prefix = rest.length ? rest.join('/') : undefined
     const family = isIP(address)
     if (!family) throw new AuthBridgeConfigError(`AUTH_BRIDGE_TRUSTED_PROXIES: "${entry}" is not an IP address or CIDR range`)
     const type = family === 4 ? 'ipv4' : 'ipv6'
     if (prefix === undefined) list.addAddress(address, type)
     else {
-      const bits = Number(prefix)
-      if (!Number.isInteger(bits) || bits < 0 || bits > (family === 4 ? 32 : 128)) throw new AuthBridgeConfigError(`AUTH_BRIDGE_TRUSTED_PROXIES: "${entry}" has an invalid prefix length`)
+      // Number('') is 0, and /0 trusts every address: the prefix must be digits, and all there is after the first slash (t6199).
+      const bits = /^\d+$/.test(prefix) ? Number(prefix) : -1
+      if (bits < 0 || bits > (family === 4 ? 32 : 128)) throw new AuthBridgeConfigError(`AUTH_BRIDGE_TRUSTED_PROXIES: "${entry}" has an invalid prefix length`)
       list.addSubnet(address, bits, type)
     }
   }

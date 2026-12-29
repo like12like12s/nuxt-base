@@ -91,6 +91,16 @@ describe('forward-auth: the headers are believed only when the request came thro
     expect(() => trustedSources(['192.0.2.0/33'])).toThrow(/invalid prefix/)
   })
 
+  it('a prefix that is empty or not digits is a config error, never /0 (every address)', () => {
+    for (const bad of ['192.0.2.10/', '::1/', '192.0.2.10/ ', '192.0.2.0/abc', '192.0.2.0/8x', '192.0.2.0/1e1', '192.0.2.0/0x8', '192.0.2.0/+8', '192.0.2.0/-1', '192.0.2.0/8.0', '192.0.2.0/8/', '192.0.2.0/8/16']) {
+      expect(() => trustedSources([bad]), bad).toThrow(AuthConfigError)
+      expect(() => trustedSources([bad]), bad).toThrow(/invalid prefix/)
+    }
+    const edges = trustedSources(['192.0.2.10/32', '2001:db8::/128'])
+    expect([edges('192.0.2.10'), edges('192.0.2.11'), edges('2001:db8::'), edges('2001:db8::1')]).toEqual([true, false, true, false])
+    expect(trustedSources(['0.0.0.0/0'])('203.0.113.5')).toBe(true) // written out, it is the operator's choice
+  })
+
   it('safeEqual compares whole values, also of different length', () => {
     expect(safeEqual('abc', 'abc')).toBe(true)
     for (const other of ['abd', 'ab', 'abcd', '']) expect(safeEqual('abc', other)).toBe(false)

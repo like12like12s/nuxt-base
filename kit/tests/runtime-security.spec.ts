@@ -184,6 +184,9 @@ describe('rate limit', () => {
       expect([await both.hit('192.0.2.1', via('203.0.113.1')), await both.hit('192.0.2.1', via('203.0.113.2'))]).toEqual([200, 429]) // right secret, wrong peer
       expect([await both.hit(PROXY, via('203.0.113.1')), await both.hit(PROXY, via('203.0.113.2'))]).toEqual([200, 200])
       expect(() => rateLimit({ max: 1, windowMs: 1000, trust: { trustedProxies: 'not-an-address' } })).toThrow(SecurityConfigError)
+      // An empty prefix is not /0 (every address)
+      for (const bad of ['192.0.2.10/', '::1/', '192.0.2.10/ ', '192.0.2.0/abc', '192.0.2.0/8x', '192.0.2.0/1e1', '192.0.2.0/0x8', '192.0.2.0/+8', '192.0.2.0/-1', '192.0.2.0/8.0', '192.0.2.0/8/', '192.0.2.0/8/16'])
+        expect(() => rateLimit({ max: 1, windowMs: 1000, trust: { trustedProxies: [bad] } }), bad).toThrow(SecurityConfigError)
     })
 
     it('no trust configured: a proxy is one client (the documented reason the fullstack default is off), direct callers are per peer', async () => {

@@ -2,7 +2,7 @@
 // The auth bridge of a fullstack UI (kit/runtime/auth/bridge.ts), tested at the source — the same cases the generated
 // UI test runs, plus: it and the API's own check (runtime/auth/proxy.ts) agree on header names and on the trust rule.
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_HOP_HEADER, NEVER_IDENTITY as BRIDGE_NEVER_IDENTITY, PROXY_SECRET_HEADER, authBridgeFromEnv, createAuthBridge } from '../runtime/auth/bridge'
+import { AuthBridgeConfigError, DEFAULT_HOP_HEADER, NEVER_IDENTITY as BRIDGE_NEVER_IDENTITY, PROXY_SECRET_HEADER, authBridgeFromEnv, createAuthBridge } from '../runtime/auth/bridge'
 import { KNOWN_IDENTITY_HEADERS, NEVER_IDENTITY } from '../runtime/auth/proxy'
 
 // The /api proxy of this UI is the only way a browser reaches the API. What it lets through decides who the API
@@ -118,6 +118,14 @@ describe('auth bridge', () => {
 
   // Off after a config error: what the configuration named as hop / identity headers is still removed, so neither the
   // proxy's hop secret nor a client's copy of a custom identity header reaches the API.
+  it('a trusted-proxy prefix that is empty or not digits is a config error, never /0 (every address)', () => {
+    for (const bad of ['192.0.2.10/', '::1/', '192.0.2.10/ ', '192.0.2.0/abc', '192.0.2.0/8x', '192.0.2.0/1e1', '192.0.2.0/0x8', '192.0.2.0/+8', '192.0.2.0/-1', '192.0.2.0/8.0', '192.0.2.0/8/', '192.0.2.0/8/16']) {
+      expect(() => createAuthBridge({ trustedProxies: [bad], secret: SECRET, hopSecret: HOP }), bad).toThrow(AuthBridgeConfigError)
+      const off = authBridgeFromEnv({ ...ENV, AUTH_BRIDGE_TRUSTED_PROXIES: bad }, () => {})
+      expect(off(viaProxy(identity()), '203.0.113.5'), bad).toBe(false)
+    }
+  })
+
   it('turned off by a bad setting, it still removes the hop header and custom identity headers it was given', () => {
     const cases: [Record<string, string>, Record<string, string>][] = [
       [{ ...ENV, AUTH_PROXY_SECRET: 'short', AUTH_BRIDGE_HOP_HEADER: 'x-proxy-hop' }, { 'x-proxy-hop': HOP }],

@@ -18,6 +18,12 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.30 -> next
+
+- The deployed `.env` of an app with the auth module (t6199): check `AUTH_TRUSTED_PROXIES` and `AUTH_BRIDGE_TRUSTED_PROXIES` for an entry with
+  nothing, or anything but digits, after the slash (`192.0.2.10/`, `192.0.2.0/24/16`). An empty prefix was read as `/0` and trusted every address.
+  Now the API refuses to start on such an entry and the UI's auth bridge stays off (it says so in the log). Write `192.0.2.10` or `192.0.2.0/24`.
+
 ## 0.5.28 -> 0.5.29
 
 - `playwright.config.ts` of a UI app (`ui/playwright.config.ts` in a fullstack project) (t5559): the e2e web server stayed up when

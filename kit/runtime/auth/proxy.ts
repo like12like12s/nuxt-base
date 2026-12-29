@@ -100,14 +100,16 @@ export function trustedSources(entries: readonly string[]): (address: string | u
   for (const raw of entries) {
     const entry = raw.trim()
     if (!entry) continue
-    const [address = '', prefix] = entry.split('/')
+    const [address = '', ...rest] = entry.split('/')
+    const prefix = rest.length ? rest.join('/') : undefined
     const family = isIP(address)
     if (!family) throw new AuthConfigError(`AUTH_TRUSTED_PROXIES: "${entry}" is not an IP address or CIDR range`)
     const type = family === 4 ? 'ipv4' : 'ipv6'
     if (prefix === undefined) list.addAddress(address, type)
     else {
-      const bits = Number(prefix)
-      if (!Number.isInteger(bits) || bits < 0 || bits > (family === 4 ? 32 : 128)) throw new AuthConfigError(`AUTH_TRUSTED_PROXIES: "${entry}" has an invalid prefix length`)
+      // Number('') is 0, and /0 trusts every address: the prefix must be digits, and all there is after the first slash (t6199).
+      const bits = /^\d+$/.test(prefix) ? Number(prefix) : -1
+      if (bits < 0 || bits > (family === 4 ? 32 : 128)) throw new AuthConfigError(`AUTH_TRUSTED_PROXIES: "${entry}" has an invalid prefix length`)
       list.addSubnet(address, bits, type)
     }
   }
