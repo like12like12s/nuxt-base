@@ -92,7 +92,7 @@ describe('forward-auth: the headers are believed only when the request came thro
   })
 
   it('a prefix that is empty or not digits is a config error, never /0 (every address)', () => {
-    for (const bad of ['192.0.2.10/', '::1/', '192.0.2.10/ ', '192.0.2.0/abc', '192.0.2.0/8x', '192.0.2.0/1e1', '192.0.2.0/0x8', '192.0.2.0/+8', '192.0.2.0/-1', '192.0.2.0/8.0', '192.0.2.0/8/', '192.0.2.0/8/16']) {
+    for (const bad of ['192.0.2.10/', '::1/', '192.0.2.0/ 24', '192.0.2.0/abc', '192.0.2.0/8x', '192.0.2.0/1e1', '192.0.2.0/0x8', '192.0.2.0/+8', '192.0.2.0/-1', '192.0.2.0/8.0', '192.0.2.0/8/', '192.0.2.0/8/16']) {
       expect(() => trustedSources([bad]), bad).toThrow(AuthConfigError)
       expect(() => trustedSources([bad]), bad).toThrow(/invalid prefix/)
     }

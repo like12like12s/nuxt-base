@@ -96,6 +96,7 @@ describe('auth bridge', () => {
   it('a setting that cannot be used turns the bridge off instead of trusting something else', () => {
     const bad = [
       { ...ENV, AUTH_BRIDGE_TRUSTED_PROXIES: 'proxy.internal' },
+      { ...ENV, AUTH_BRIDGE_TRUSTED_PROXIES: `${PROXY}/` }, // an empty prefix is not /0
       { ...ENV, AUTH_PROXY_SECRET: 'short' },
       { ...ENV, AUTH_BRIDGE_HOP_SECRET: 'short' },
       { ...ENV, AUTH_BRIDGE_HOP_SECRET: SECRET }, // the proxy must not hold the API's secret

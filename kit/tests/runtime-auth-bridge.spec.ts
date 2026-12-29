@@ -116,16 +116,18 @@ describe('auth bridge', () => {
     }
   })
 
-  // Off after a config error: what the configuration named as hop / identity headers is still removed, so neither the
-  // proxy's hop secret nor a client's copy of a custom identity header reaches the API.
   it('a trusted-proxy prefix that is empty or not digits is a config error, never /0 (every address)', () => {
-    for (const bad of ['192.0.2.10/', '::1/', '192.0.2.10/ ', '192.0.2.0/abc', '192.0.2.0/8x', '192.0.2.0/1e1', '192.0.2.0/0x8', '192.0.2.0/+8', '192.0.2.0/-1', '192.0.2.0/8.0', '192.0.2.0/8/', '192.0.2.0/8/16']) {
+    for (const bad of ['192.0.2.10/', '::1/', '192.0.2.0/ 24', '192.0.2.0/abc', '192.0.2.0/8x', '192.0.2.0/1e1', '192.0.2.0/0x8', '192.0.2.0/+8', '192.0.2.0/-1', '192.0.2.0/8.0', '192.0.2.0/8/', '192.0.2.0/8/16']) {
       expect(() => createAuthBridge({ trustedProxies: [bad], secret: SECRET, hopSecret: HOP }), bad).toThrow(AuthBridgeConfigError)
-      const off = authBridgeFromEnv({ ...ENV, AUTH_BRIDGE_TRUSTED_PROXIES: bad }, () => {})
+      const said: string[] = []
+      const off = authBridgeFromEnv({ ...ENV, AUTH_BRIDGE_TRUSTED_PROXIES: bad }, (message) => said.push(message))
       expect(off(viaProxy(identity()), '203.0.113.5'), bad).toBe(false)
+      expect(said.join('\n'), bad).toMatch(/^auth bridge: off — .*invalid prefix/)
     }
   })
 
+  // Off after a config error: what the configuration named as hop / identity headers is still removed, so neither the
+  // proxy's hop secret nor a client's copy of a custom identity header reaches the API.
   it('turned off by a bad setting, it still removes the hop header and custom identity headers it was given', () => {
     const cases: [Record<string, string>, Record<string, string>][] = [
       [{ ...ENV, AUTH_PROXY_SECRET: 'short', AUTH_BRIDGE_HOP_HEADER: 'x-proxy-hop' }, { 'x-proxy-hop': HOP }],
