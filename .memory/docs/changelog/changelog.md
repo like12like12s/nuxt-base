@@ -4,9 +4,9 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
-### t6082 — node-forge 1.4.3 -> 1.5.0 (high: GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr and six more, all `<=1.4.6`)
+### t6082 — node-forge 1.4.3 -> 1.5.0 (high: GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr and six more; 1.4.6 is still affected)
 - Lockfile only, one entry; dev-only path `nuxt > @nuxt/nitro-server > nitropack > listhen` (self-signed certificate of the HTTPS dev server). listhen's own range `^1.4.0` allows it, so no override.
-- 1.5.0, not 1.6.0: it is the first version outside the advisory range, and 1.6.0 was hours old. Read before installing: the 1.4.3 -> 1.5.0 source diff has no new dependency or install script, same publisher.
+- 1.5.0, not 1.6.0: it is the first version outside the advisory range, published two days before; 1.6.0 was hours old. Read before installing: the 1.4.3 -> 1.5.0 source diff has no new dependency or install script, same publisher.
 - Not a plain `npm audit fix`: it re-resolves the toolchain (t2290). The moderates stay as they are (`gate:ci` gates on high).
 
 ### t5621 — web-shared 0.4.0: SSO identity (server) and sign-in notice (browser)
