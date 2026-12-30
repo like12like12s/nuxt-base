@@ -1,5 +1,5 @@
 // The five CLI commands. Each returns { exit, result } — bin/scaffold.mjs prints it (JSON or text).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, posix, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compose, composeFromManifest } from './compose.mjs'
@@ -81,6 +81,13 @@ export function cmdNew(kit, opts) {
   }
 }
 
+// Is something of the app's already at a path the kit newly locks? The kit's own content is not in the way (a file taken
+// from `update --show`, an update that stopped half way). A symlink or a directory always is.
+function takenByApp(abs, lockedHash) {
+  if (!pathExists(abs)) return false
+  return !lstatSync(abs).isFile() || sha256(readFileSync(abs)) !== bareHash(lockedHash)
+}
+
 // Locked-file and layer-tag drift of a project against the current kit. Read-only.
 function diff(kit, dir) {
   const manifest = readManifest(dir)
@@ -89,8 +96,8 @@ function diff(kit, dir) {
   const drift = []
   for (const path of [...new Set([...Object.keys(recorded), ...Object.keys(plan.locked)])].sort()) {
     if (!(path in plan.locked)) { drift.push({ path, reason: 'removed-from-kit' }); continue }
-    if (!(path in recorded)) { drift.push({ path, reason: 'new-in-kit' }); continue }
     const abs = inside(dir, path)
+    if (!(path in recorded)) { drift.push({ path, reason: 'new-in-kit', ...(takenByApp(abs, plan.locked[path]) ? { taken: true } : {}) }); continue }
     if (!existsSync(abs)) drift.push({ path, reason: 'missing' })
     // bareHash: a manifest written before the `sha256:` prefix holds bare hex — the same file is not drift.
     else if (sha256(readFileSync(abs)) !== bareHash(recorded[path])) drift.push({ path, reason: 'modified' })
@@ -165,7 +172,8 @@ function showFile(kit, dir, path) {
   return { exit: EXIT.OK, result: { ok: true, dir, path: wanted, owner: wanted in plan.locked ? 'kit' : 'app', kit: kitInfo(kit, source, { project: manifest.kit ?? null, current: kit.version }), content: file.content } }
 }
 
-// Re-copy locked files from the current kit and bump the layer tag. App-owned files are never touched, nothing is deleted.
+// Re-copy locked files from the current kit and bump the layer tag. App-owned files are never touched (one at
+// a path the kit newly locks stops the update), nothing is deleted.
 export function cmdUpdate(kit, opts) {
   const dir = resolve(opts.dir ?? '.')
   // Never downgrade: a project generated (or updated) by a NEWER kit would get this kit's older locked files — fixes
@@ -176,6 +184,12 @@ export function cmdUpdate(kit, opts) {
   }
   if (opts.show !== undefined) return showFile(kit, dir, opts.show)
   const { manifest, plan, drift, unreleased, layer, fromConfig, source, warnings } = diff(kit, dir)
+  // A path the manifest does not list is the app's, also when this kit wants to lock it. Refused as a whole, before the
+  // first write: without that one file the other locked files of this kit may not work.
+  const taken = [...drift, ...unreleased].filter((d) => d.taken).map((d) => d.path).sort()
+  if (taken.length) {
+    throw existsError(`update: kit ${kit.version} now locks ${taken.length} path(s) where ${dir} has something of its own: ${taken.join(', ')} — nothing was written. Compare each with the kit's file (\`scaffold update --show <path>\`), move or rename yours (and what imports it), or delete it to take the kit's, then run update again.`, 'locked_path_taken')
+  }
   const updated = []
   const orphaned = []
   // update brings the project to THIS kit, released or not (the warning says which) — both lists are applied.

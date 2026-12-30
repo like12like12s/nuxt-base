@@ -4,6 +4,14 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6456 — kit: `update` no longer overwrites an app file at a path the kit newly locks
+- `update` wrote every `new-in-kit` path without looking at what was there: an app's own file at that path was lost, with exit 0. Cause: a path missing from the
+  manifest was read as "the project does not have this file".
+- Now `update` stops before the first write (exit 3, `locked_path_taken`) and names every such path; `check` marks them `taken: true`. A file that already has the kit's
+  content is recorded as locked. Refused as a whole, not skipped: the kit's other locked files may import the new one.
+- Sweep of the kit's writers: `new` needs an empty dir and `add` refuses existing files; `update` was the only one without a check.
+- Not caught earlier: `new-in-kit` was only tested through `check`. Now through `update` too: free path, app file, same content, symlink, directory. Not released yet.
+
 ### t6199 — kit auth: a trusted-proxy entry with an empty prefix is a config error
 - `192.0.2.10/` was read as `/0` (`Number('')` is 0), so every address counted as the trusted proxy. Three parsers had it: `runtime/auth/proxy.ts` (API),
   `runtime/auth/bridge.ts` (UI server), `runtime/security/security.ts` (rate limit). The prefix must now be digits only and be all there is after the

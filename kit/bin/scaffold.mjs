@@ -18,7 +18,7 @@ const USAGE = `usage:
   scaffold update [<dir>] --show <path>   print a file as this kit generates it for this project (writes nothing) —
                                        the current form of an app-owned file, to diff against your own
   scaffold list [--json]
-exit codes: 0 ok, 1 drift (check), 2 usage, 3 target dir not empty, 4 unknown/incompatible kind, module or preset\n            (also: update of a project that is at a newer kit),\n            70 internal error (a kit bug — never reported as drift)`
+exit codes: 0 ok, 1 drift (check), 2 usage, 3 target dir not empty / file in the way, 4 unknown/incompatible kind, module or preset\n            (also: update of a project that is at a newer kit),\n            70 internal error (a kit bug — never reported as drift)`
 
 function port(value, flag) {
   if (value === undefined) return undefined
@@ -119,11 +119,12 @@ function text(result) {
   } else if (result.drift) {
     // Always: which kit this was compared against — version, commit (when the kit dir is a git checkout), released or not.
     lines.push(`${result.clean ? 'clean' : 'drift'} (${against(result.kit.current, result.kit)})${result.clean ? '' : ':'}`)
-    for (const d of result.drift) lines.push(`  ${d.reason}  ${d.path}`)
+    const row = (d) => `${d.reason}  ${d.path}${d.taken ? '  (the app has its own file there: move it before update)' : ''}`
+    for (const d of result.drift) lines.push(`  ${row(d)}`)
     if (result.layer?.behind) lines.push(`  layer-behind  ${result.layer.current} -> ${result.layer.latest}`)
     if (result.unreleased.length) {
       lines.push(`  kit has unreleased changes — ${result.unreleased.length} locked file(s) differ from this kit's working tree, not from a release (not project drift):`)
-      for (const d of result.unreleased) lines.push(`    ${d.reason}  ${d.path}`)
+      for (const d of result.unreleased) lines.push(`    ${row(d)}`)
     }
     if (result.kit.note) lines.push(`  note: ${result.kit.note}`)
     for (const w of result.warnings ?? []) lines.push(`  warning: ${w}`)

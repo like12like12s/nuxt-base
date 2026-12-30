@@ -37,6 +37,7 @@ exit  meaning
       a route that names a parameter twice (`duplicate_param`), `--og` without the og module in a fullstack
       project (`og_unavailable`)
 3     the target dir exists and is not empty (`new`) · a generator's output file already exists (`add`)
+      · `update`: the app has its own file at a path the kit newly locks (code `locked_path_taken`; nothing is written)
 4     unknown or incompatible kind, module (also: planned) or preset · no generator for that type in the project
       · `update`: the project is at a NEWER kit than the one running (code `kit_older`; nothing is written)
 70    internal error (a kit or generator bug). Deliberately not 1, so a crash never reads as drift.
@@ -54,8 +55,8 @@ add     { ok, dir, type, name, generator, files[], patched[], next[] }
           (files = created, patched = existing app-owned files edited at a `kit:anchor` comment)
 check   { ok, dir, clean, state: "clean"|"drift"|"kit-unreleased",
           kit: { project, current, commit: "<sha>"|null, unreleased, note? }, layer: { current, latest, behind } | null,
-          drift[{ path, reason: "modified"|"missing"|"outdated"|"new-in-kit"|"removed-from-kit" }],
-          unreleased[{ path, reason: "outdated"|"new-in-kit"|"removed-from-kit" }], warnings[] }
+          drift[{ path, reason: "modified"|"missing"|"outdated"|"new-in-kit"|"removed-from-kit", taken?: true }],
+          unreleased[{ path, reason: "outdated"|"new-in-kit"|"removed-from-kit", taken?: true }], warnings[] }
 update  { ok, dir, kit: { from, to, commit, unreleased, note? }, updated[], orphaned[],
           layer: { from, to, file } | null, notes[{ from, to, items[] }], warnings[] }
 update --show   { ok, dir, path, owner: "app"|"kit", kit: { project, current, commit, unreleased, note? }, content }
@@ -125,7 +126,8 @@ list    { ok, kitVersion, layerRef, kinds[{ name, description, parts[{ type, dir
 modified          the file on disk differs from the recorded hash (someone edited a locked file)
 missing           a locked file is gone
 outdated          the kit ships a newer version of the file
-new-in-kit        the kit now locks a file this project does not have
+new-in-kit        the kit now locks a path this project's manifest does not list; `taken: true` = the app has something of
+                  its own there (other content than the kit's file), and `update` will stop on it
 removed-from-kit  the kit no longer ships a file this project has locked
 layer.behind      the project's layer tag is older than the kit's (only for github:like12like12s/nuxt-base#vX.Y.Z refs —
                   a local path or a newer tag is left alone)
@@ -174,6 +176,10 @@ api/src/app.ts`) or written where it does not exist yet. Files that `add` genera
 `update` never downgrades: when the project's manifest names a kit version newer than the running kit (semver
 compare of `kit` in `.scaffold.json` with the kit's version) it stops with exit 4 / code `kit_older` before reading
 or writing anything else — an older kit would re-copy its older locked files over newer ones. Use the newer kit.
+
+`update` never takes over a file of the app: when the kit newly locks a path where the app has something of its own, it
+stops with exit 3 / code `locked_path_taken`, names every such path and writes nothing. Move or rename the file, or
+delete it to take the kit's, and run it again. A file that already has the kit's content is recorded as locked.
 
 ## Layout
 

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { cleanup, cli, cloneKit, read, setKitVersion, snapshot, tmp } from './helpers'
@@ -297,6 +297,80 @@ describe('update', () => {
     expect(read(dir, 'src/kit/api/shutdown.ts')).toContain('gracefulShutdown')
     expect(Object.keys(JSON.parse(read(dir, '.scaffold.json')).locked)).not.toContain('src/kit/api/shutdown.ts')
     expect(cli(['check', dir, '--json'], { kit }).status).toBe(0)
+  })
+
+  describe('a path the kit newly locks', () => {
+    const EXTRA = 'src/kit/api/extra.ts'
+    const CONTENT = '// DO NOT EDIT\nexport const extra = 1\n'
+    // The project is at 1.0.0; kit 1.1.0 changes log.ts and locks extra.ts for the first time.
+    function newlyLocked() {
+      const kit = cloneKit('1.0.0')
+      const dir = project(['--kind', 'api'], kit)
+      setKitVersion(kit, '1.1.0')
+      appendFileSync(join(kit, 'runtime/api/log.ts'), '\n// kit 1.1\n')
+      writeFileSync(join(kit, 'runtime/api/extra.ts'), CONTENT)
+      const kind = JSON.parse(read(kit, 'kinds/api/kind.json'))
+      kind.contributes.api.locked.push({ from: 'runtime/api/extra.ts', to: EXTRA })
+      writeFileSync(join(kit, 'kinds/api/kind.json'), JSON.stringify(kind))
+      return { kit, dir }
+    }
+    const lockedPaths = (dir: string) => Object.keys(JSON.parse(read(dir, '.scaffold.json')).locked)
+
+    it('free: the file is created and locked', () => {
+      const { kit, dir } = newlyLocked()
+      expect(cli(['update', dir, '--json'], { kit }).json.updated).toEqual([EXTRA, 'src/kit/api/log.ts'])
+      expect(read(dir, EXTRA)).toBe(CONTENT)
+      expect(lockedPaths(dir)).toContain(EXTRA)
+      expect(cli(['check', dir, '--json'], { kit }).status).toBe(0)
+    })
+
+    it('taken by a file of the app: update stops (exit 3) and writes nothing; after moving the file it goes through', () => {
+      const { kit, dir } = newlyLocked()
+      writeFileSync(join(dir, EXTRA), 'export const mine = true\n')
+      const before = snapshot(dir)
+      const check = cli(['check', dir, '--json'], { kit })
+      expect(check.status).toBe(1)
+      expect(check.json.drift).toEqual([{ path: EXTRA, reason: 'new-in-kit', taken: true }, { path: 'src/kit/api/log.ts', reason: 'outdated' }])
+      expect(cli(['check', dir], { kit }).stdout).toContain(`new-in-kit  ${EXTRA}  (the app has its own file there`)
+
+      const r = cli(['update', dir, '--json'], { kit })
+      expect(r.status).toBe(3)
+      expect(r.json).toMatchObject({ ok: false, code: 'locked_path_taken' })
+      expect(r.json.message).toContain(EXTRA)
+      expect(snapshot(dir)).toEqual(before) // log.ts and the manifest too
+      expect(cli(['update', dir, '--show', EXTRA], { kit }).stdout).toBe(CONTENT) // the way out the message names
+
+      renameSync(join(dir, EXTRA), join(dir, 'src/mine.ts'))
+      expect(cli(['update', dir, '--json'], { kit }).status).toBe(0)
+      expect(read(dir, EXTRA)).toBe(CONTENT)
+      expect(read(dir, 'src/mine.ts')).toContain('mine = true')
+      expect(cli(['check', dir, '--json'], { kit }).status).toBe(0)
+    })
+
+    it("already the kit's content: not in the way, it becomes locked", () => {
+      const { kit, dir } = newlyLocked()
+      writeFileSync(join(dir, EXTRA), CONTENT)
+      expect(cli(['check', dir, '--json'], { kit }).json.drift[0]).toEqual({ path: EXTRA, reason: 'new-in-kit' })
+      expect(cli(['update', dir, '--json'], { kit }).status).toBe(0)
+      expect(lockedPaths(dir)).toContain(EXTRA)
+    })
+
+    it('taken by a symlink (also a dangling one) or a directory: the same stop', () => {
+      const { kit, dir } = newlyLocked()
+      writeFileSync(join(dir, 'src/target.ts'), CONTENT)
+      const put = [
+        () => symlinkSync('../../target.ts', join(dir, EXTRA)),
+        () => symlinkSync('nowhere.ts', join(dir, EXTRA)),
+        () => mkdirSync(join(dir, EXTRA)),
+      ]
+      for (const place of put) {
+        place()
+        const before = snapshot(dir)
+        expect(cli(['update', dir, '--json'], { kit })).toMatchObject({ status: 3, json: { code: 'locked_path_taken' } })
+        expect(snapshot(dir)).toEqual(before)
+        rmSync(join(dir, EXTRA), { recursive: true })
+      }
+    })
   })
 
   it('warns instead of guessing when the layer tag is no longer in nuxt.config.ts', () => {
