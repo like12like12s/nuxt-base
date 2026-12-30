@@ -127,7 +127,7 @@ modified          the file on disk differs from the recorded hash (someone edite
 missing           a locked file is gone
 outdated          the kit ships a newer version of the file
 new-in-kit        the kit now locks a path this project's manifest does not list; `taken: true` = the app has something of
-                  its own there (other content than the kit's file), and `update` will stop on it
+                  its own there (other content than the kit's file, or a parent that is no folder), and `update` will stop on it
 removed-from-kit  the kit no longer ships a file this project has locked
 layer.behind      the project's layer tag is older than the kit's (only for github:like12like12s/nuxt-base#vX.Y.Z refs —
                   a local path or a newer tag is left alone)

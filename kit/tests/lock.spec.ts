@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { cleanup, cli, cloneKit, read, setKitVersion, snapshot, tmp } from './helpers'
+import { cleanup, cli, cloneKit, gitKit, read, setKitVersion, snapshot, tmp } from './helpers'
 
 afterAll(cleanup)
 
@@ -302,15 +302,14 @@ describe('update', () => {
   describe('a path the kit newly locks', () => {
     const EXTRA = 'src/kit/api/extra.ts'
     const CONTENT = '// DO NOT EDIT\nexport const extra = 1\n'
-    // The project is at 1.0.0; kit 1.1.0 changes log.ts and locks extra.ts for the first time.
-    function newlyLocked() {
-      const kit = cloneKit('1.0.0')
+    // The project is at 1.0.0; the kit then (1.1.0 unless said otherwise) changes log.ts and locks `to` for the first time.
+    function newlyLocked({ to = EXTRA, kit = cloneKit('1.0.0'), version = '1.1.0' } = {}) {
       const dir = project(['--kind', 'api'], kit)
-      setKitVersion(kit, '1.1.0')
+      if (version !== '1.0.0') setKitVersion(kit, version)
       appendFileSync(join(kit, 'runtime/api/log.ts'), '\n// kit 1.1\n')
       writeFileSync(join(kit, 'runtime/api/extra.ts'), CONTENT)
       const kind = JSON.parse(read(kit, 'kinds/api/kind.json'))
-      kind.contributes.api.locked.push({ from: 'runtime/api/extra.ts', to: EXTRA })
+      kind.contributes.api.locked.push({ from: 'runtime/api/extra.ts', to })
       writeFileSync(join(kit, 'kinds/api/kind.json'), JSON.stringify(kind))
       return { kit, dir }
     }
@@ -370,6 +369,30 @@ describe('update', () => {
         expect(snapshot(dir)).toEqual(before)
         rmSync(join(dir, EXTRA), { recursive: true })
       }
+    })
+
+    it('its parent is a file, or a link that dangles or leaves the project: the same stop, before the first write', () => {
+      const { kit, dir } = newlyLocked({ to: 'src/kit/zed/extra.ts' })
+      const parent = join(dir, 'src/kit/zed')
+      const outside = tmp('outside')
+      for (const place of [() => writeFileSync(parent, 'mine\n'), () => symlinkSync('nowhere', parent), () => symlinkSync(outside, parent)]) {
+        place()
+        const before = snapshot(dir)
+        expect(cli(['update', dir, '--json'], { kit })).toMatchObject({ status: 3, json: { code: 'locked_path_taken' } })
+        expect(snapshot(dir)).toEqual(before)
+        expect(readdirSync(outside)).toEqual([])
+        rmSync(parent)
+      }
+      expect(cli(['update', dir, '--json'], { kit }).status).toBe(0)
+    })
+
+    it('locked by unreleased work of a kit at the version of the project: the same stop', () => {
+      const { kit, dir } = newlyLocked({ kit: gitKit('1.0.0'), version: '1.0.0' })
+      writeFileSync(join(dir, EXTRA), 'export const mine = true\n')
+      const check = cli(['check', dir, '--json'], { kit })
+      expect(check.json).toMatchObject({ state: 'kit-unreleased', drift: [], unreleased: [{ path: EXTRA, taken: true }, { reason: 'outdated' }] })
+      expect(cli(['update', dir, '--json'], { kit })).toMatchObject({ status: 3, json: { code: 'locked_path_taken' } })
+      expect(read(dir, EXTRA)).toContain('mine = true')
     })
   })
 

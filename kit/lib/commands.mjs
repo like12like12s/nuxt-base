@@ -1,6 +1,6 @@
 // The five CLI commands. Each returns { exit, result } — bin/scaffold.mjs prints it (JSON or text).
-import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, posix, resolve } from 'node:path'
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, posix, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { compose, composeFromManifest } from './compose.mjs'
 import { EXIT, existsError, incompatible, usageError } from './errors.mjs'
@@ -81,10 +81,25 @@ export function cmdNew(kit, opts) {
   }
 }
 
+// The deepest existing parent of `path` is a real directory inside the project (not a file, not a link that dangles or leaves).
+function canHoldFiles(dir, path) {
+  let parent = dirname(inside(dir, path))
+  while (!pathExists(parent)) parent = dirname(parent)
+  try {
+    const root = realpathSync(dir)
+    const real = realpathSync(parent)
+    return statSync(real).isDirectory() && (real === root || real.startsWith(root + sep))
+  } catch {
+    return false
+  }
+}
+
 // Is something of the app's already at a path the kit newly locks? The kit's own content is not in the way (a file taken
-// from `update --show`, an update that stopped half way). A symlink or a directory always is.
-function takenByApp(abs, lockedHash) {
-  if (!pathExists(abs)) return false
+// from `update --show`, an update that stopped half way). A symlink or a directory always is, and so is a parent the file
+// cannot be created in.
+function takenByApp(dir, path, lockedHash) {
+  const abs = inside(dir, path)
+  if (!pathExists(abs)) return !canHoldFiles(dir, path)
   return !lstatSync(abs).isFile() || sha256(readFileSync(abs)) !== bareHash(lockedHash)
 }
 
@@ -97,7 +112,7 @@ function diff(kit, dir) {
   for (const path of [...new Set([...Object.keys(recorded), ...Object.keys(plan.locked)])].sort()) {
     if (!(path in plan.locked)) { drift.push({ path, reason: 'removed-from-kit' }); continue }
     const abs = inside(dir, path)
-    if (!(path in recorded)) { drift.push({ path, reason: 'new-in-kit', ...(takenByApp(abs, plan.locked[path]) ? { taken: true } : {}) }); continue }
+    if (!(path in recorded)) { drift.push({ path, reason: 'new-in-kit', ...(takenByApp(dir, path, plan.locked[path]) ? { taken: true } : {}) }); continue }
     if (!existsSync(abs)) drift.push({ path, reason: 'missing' })
     // bareHash: a manifest written before the `sha256:` prefix holds bare hex — the same file is not drift.
     else if (sha256(readFileSync(abs)) !== bareHash(recorded[path])) drift.push({ path, reason: 'modified' })
@@ -188,7 +203,7 @@ export function cmdUpdate(kit, opts) {
   // first write: without that one file the other locked files of this kit may not work.
   const taken = [...drift, ...unreleased].filter((d) => d.taken).map((d) => d.path).sort()
   if (taken.length) {
-    throw existsError(`update: kit ${kit.version} now locks ${taken.length} path(s) where ${dir} has something of its own: ${taken.join(', ')} — nothing was written. Compare each with the kit's file (\`scaffold update --show <path>\`), move or rename yours (and what imports it), or delete it to take the kit's, then run update again.`, 'locked_path_taken')
+    throw existsError(`update: kit ${kit.version} now locks ${taken.length} path(s) where ${dir} has something of its own (the path itself or a parent folder of it): ${taken.join(', ')} — nothing was written. Compare each with the kit's file (\`scaffold update --show <path>\`), move or rename yours (and what imports it), or delete it to take the kit's, then run update again.`, 'locked_path_taken')
   }
   const updated = []
   const orphaned = []
