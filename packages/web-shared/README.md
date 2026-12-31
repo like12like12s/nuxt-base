@@ -7,7 +7,7 @@ modules by path: `/clipboard`, `/poll`, `/sse`, `/liveChannel`, `/markdown`; nev
 ## Install
 
 ```bash
-npm i https://github.com/like12like12s/nuxt-base/archive/refs/tags/web-shared-v0.4.0.tar.gz
+npm i https://github.com/like12like12s/nuxt-base/archive/refs/tags/web-shared-v0.5.0.tar.gz
 ```
 ```ts
 import { installKeyboardInset } from '@like12like12s/web-shared/keyboardInset'   // one module
@@ -37,6 +37,9 @@ function that takes it.
   html:not(.app-zoomed) :not([data-zoom-free], [data-zoom-free] *) { touch-action: pan-x pan-y; }
   ```
 - **standalone** — `devClass(readStandaloneEnv())`, `isIosStandalone(readStandaloneEnv())`: which OS, installed or in a tab.
+- **posthog** (import by path) — `posthogOptions({ app, segments, events, errorMessages })` for `posthog.init`: an
+  allowlist `before_send` (no titles, element text, query strings or record names in paths), no replay, flags or
+  external scripts. Use with `posthog-js/dist/module.no-external` + `posthog-js/dist/exception-autocapture`.
 - **composer** — pure rules: `enterAction` (Enter sends on a fine pointer, newline on touch, never on an IME's commit
   key), `boxHeight`, `joinDrafts` (two unsent texts in one box).
 - **useComposer** — `useComposerBox(() => el, () => text)` grows a textarea between its CSS `min-height` and `max-height`;

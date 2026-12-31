@@ -4,6 +4,9 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6588 — web-shared 0.5.0: posthog allowlist module
+- New `packages/web-shared/src/posthog.ts`: init options + `before_send` that rebuilds every event from an allowlist (no titles, element text, query, record names in paths, error messages unless asked), replay/flags/external scripts off. Used by jot and thaiscam for the PostHog trial.
+
 ### t6468 — tar 8.0.5 -> 8.2.1, terser 5.51.2 -> 5.51.4, hono 4.13.18 -> 4.13.28 (CI red: `gate:ci` npm audit)
 - CI went red on 566ca4a with every test passing: new node-tar advisories (high: GHSA-q6pp-gp3x-fc7h, GHSA-qxp6-2fh7-hvwj) cover tar up to 8.1.4, the last low one up to 8.2.0. Not caused by that commit.
 - Lockfile only, three entries. The existing override (`tar ^8.0.5` under `@mapbox/node-pre-gyp`) already allows 8.2.1, so no new override and no `npm audit fix --force` (it would downgrade nuxt to 4.6.3).
