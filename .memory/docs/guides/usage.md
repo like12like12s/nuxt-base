@@ -27,6 +27,7 @@ scripts/sync-templates.sh   # after editing components → mirror to ~/.dev-mem/
 ```
 - e2e (playwright, built playground on a free port per run from 61000 up, `E2E_PORT` pins it; `tests/tiers.json` exclusive) enters the host-wide heavy-run queue via `scripts/lib/heavy-run-global-setup.mjs` in `globalSetup` — a bare `npx playwright test` queues too; smoke grep = light slot. Exit 75 = queue full = NOT run, retry.
 - `gate:kit` self-wraps the same way (one heavy slot for the whole run, `HEAVY_RUN_HELD` keeps nested runs out).
+- `gate:kit` temp dirs: `/dev/shm` when there is room, else the system temp dir. Knobs (env, read by `kit/tests/workdir.mjs`): `KIT_GATE_RAM_DIR` (`/dev/shm`; `off` = disk), `KIT_GATE_RAM_MB` (1024, room per combo), `KIT_GATE_RAM_SPARE_MB` (8192, memory left for processes).
 
 ## Kit (project generator, `kit/`)
 ```bash

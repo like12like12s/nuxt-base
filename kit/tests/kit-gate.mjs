@@ -9,18 +9,21 @@
 //
 //   node kit/tests/kit-gate.mjs [--only <text>] [--concurrency N] [--keep] [--no-docker] [--no-e2e] [--no-audit] [--port-base N] [--layer-ref <ref>] [--list]
 //
+// Temp dirs go to RAM (/dev/shm) while there is room and to the system temp dir otherwise; `--keep` = always the latter.
+// Limits: KIT_GATE_RAM_* in workdir.mjs.
 // Re-runnable: every run uses new temp dirs and removes them (and any image / container it created) on exit, also
 // after a failure or Ctrl-C. `--keep` leaves the dirs for inspection. Starts nothing outside its own child processes.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { availableParallelism, tmpdir } from 'node:os'
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { combos } from './combos.mjs'
 import { defaultBase, ephemeralRange, portBlocks } from './ports.mjs'
 import { pollOk } from './wait-for.mjs'
+import { workdirs } from './workdir.mjs'
 
 const KIT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = resolve(KIT, '..')
@@ -82,6 +85,7 @@ const PORT_MAX = PORT_BASE < ephemeral.lo ? ephemeral.lo - 1 : 65000
 // skipped blocks from crossing into the ephemeral range.
 const ports = portBlocks({ base: PORT_BASE, size: 10, max: PORT_MAX, onSkip: ({ start, busy }) => console.log(`NOTICE port ${busy} is in use — the block ${start}-${start + 9} is skipped`) })
 
+const workDirs = workdirs({ keep: !!flags.keep })
 const dirs = new Set()
 const schemas = new Set() // `test_gate_*` schemas created on the MySQL server — dropped after each combo and on exit
 let mysqlUrl = null
@@ -107,6 +111,15 @@ function cleanupAll() {
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { cleanupAll(); process.exit(130) })
 
 class StepError extends Error {}
+
+// A combo's temp dir: in RAM when there is room for it, else on disk with the reason (workdir.mjs).
+const placed = { ram: 0, disk: 0 }
+function newDir(combo) {
+  const { dir, ram, reason } = workDirs.create()
+  placed[ram ? 'ram' : 'disk']++
+  if (!ram) console.log(`NOTICE [${combo.id}] temp dir on disk: ${reason}`)
+  return dir
+}
 
 // A failed e2e step leaves Playwright's error-context.md (the page's aria snapshot at the moment of failure) in
 // test-results/ — the only record of what the page showed instead. The temp dir is removed on exit, so a one-off
@@ -221,7 +234,7 @@ async function gateRuntimeOnMysql(combo) {
     console.log(`NOTICE [${combo.id}] no MySQL available (set TEST_MYSQL_URL or run with docker) — MySQL cases of the kit runtime tests SKIPPED`)
     return { combo, ok: true, seconds: 0, steps: 0, skipped: true }
   }
-  const tmp = mkdtempSync(join(tmpdir(), 'nuxt-base-kit-gate-'))
+  const tmp = newDir(combo)
   dirs.add(tmp)
   const log = join(tmp, 'gate.log')
   writeFileSync(log, `kit gate — ${combo.id}\n`)
@@ -234,13 +247,13 @@ async function gateRuntimeOnMysql(combo) {
     const tail = readFileSync(log, 'utf8').trimEnd().split('\n').slice(-60).join('\n')
     return { combo, ok: false, seconds: Math.round((Date.now() - started) / 1000), step, message: e.message, tail, log }
   } finally {
-    if (!flags.keep) { rmSync(tmp, { recursive: true, force: true }); dirs.delete(tmp) }
+    if (!flags.keep) { rmSync(tmp, { recursive: true, force: true }); dirs.delete(tmp); workDirs.release(tmp) }
   }
 }
 
 async function gateCombo(combo, index) {
   if (combo.runtime) return gateRuntimeOnMysql(combo)
-  const tmp = mkdtempSync(join(tmpdir(), 'nuxt-base-kit-gate-'))
+  const tmp = newDir(combo)
   dirs.add(tmp)
   const dir = join(tmp, 'app')
   const log = join(tmp, 'gate.log')
@@ -547,7 +560,7 @@ async function gateCombo(combo, index) {
     return { combo, ok: false, seconds: Math.round((Date.now() - started) / 1000), step, message: e.message, tail: tail + playwrightContexts(dir), log }
   } finally {
     await dropSchemas(`test_gate_${process.pid}_${index}`)
-    if (!flags.keep) { rmSync(tmp, { recursive: true, force: true }); dirs.delete(tmp) }
+    if (!flags.keep) { rmSync(tmp, { recursive: true, force: true }); dirs.delete(tmp); workDirs.release(tmp) }
   }
 }
 
@@ -570,5 +583,6 @@ const failed = results.filter((r) => !r.ok)
 for (const r of failed) {
   console.error(`\n===== FAILED kind=${r.combo.kind} combo=${r.combo.id} step="${r.step}" =====\n${r.message}\n--- last log lines${flags.keep ? ` (full log: ${r.log})` : ''} ---\n${r.tail}`)
 }
-console.log(`\nkit gate: ${results.length - failed.length}/${results.length} passed${failed.length ? ` — FAILED: ${failed.map((r) => r.combo.id).join(', ')}` : ''}`)
+console.log(`\nkit gate: temp dirs — ${placed.ram} in RAM, ${placed.disk} on disk`)
+console.log(`kit gate: ${results.length - failed.length}/${results.length} passed${failed.length ? ` — FAILED: ${failed.map((r) => r.combo.id).join(', ')}` : ''}`)
 process.exit(failed.length ? 1 : 0)

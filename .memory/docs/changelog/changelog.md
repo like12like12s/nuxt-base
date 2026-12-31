@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6595 — kit gate: temp dirs in RAM (`/dev/shm`) while there is room
+- Each run wrote 20 throwaway apps to the SSD. New `kit/tests/workdir.mjs` picks the place per combo, right before it starts: tmpfs when it has room (1 GB per open combo) and 8 GB of memory stays available, else the system temp dir with a `NOTICE`. `--keep` = always disk. Knobs: `KIT_GATE_RAM_*` (usage.md).
+- Dirs carry the run's pid; the next run removes those of a SIGKILLed one, which would otherwise hold memory until a reboot.
+- Measured on a second dev PC (sectors written on the disk during the run, two runs each, `--no-e2e`, no docker): 1.42 / 1.38 GB before, 0.15 / 0.14 GB after. Peak 1.4 GB of tmpfs at concurrency 4, largest combo 0.6 GB. Same 11 combos pass either way; the other 9 fail there on sandbox limits (no Unix sockets, no git tag), also before the change. The full 21 still have to run on the main dev host.
+- Not covered: npm's cache, docker layers, `scripts/layer-app-typecheck.mjs`.
+
 ### t6604 — release v0.5.31: glob override, `update` path guard, trusted-proxy prefix
 - Kit: t6546 (glob >= 15.0.14), t6456 (`update` stops on an app file at a newly locked path), t6199 (empty proxy prefix is a config error). Layer: web-shared 0.5.0 source (t6588).
 - The lockfile fixes since v0.5.30 (tar, terser, hono, ws, node-forge) protect this repo only: an app resolves its own lockfile.
