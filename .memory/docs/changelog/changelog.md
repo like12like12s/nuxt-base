@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6604 — release v0.5.31: glob override, `update` path guard, trusted-proxy prefix
+- Kit: t6546 (glob >= 15.0.14), t6456 (`update` stops on an app file at a newly locked path), t6199 (empty proxy prefix is a config error). Layer: web-shared 0.5.0 source (t6588).
+- The lockfile fixes since v0.5.30 (tar, terser, hono, ws, node-forge) protect this repo only: an app resolves its own lockfile.
+- Existing apps: `scaffold update` + the notes in kit/UPGRADING.md; not bumped here.
+
 ### t6546 — kit templates: glob >= 15.0.14 under `@vercel/nft` and `js-beautify` (nightly T2 red on 5aa1bf31)
 - `gate:kit` runs `npm audit --audit-level=moderate` in each generated app; GHSA-ph72-6qx5-m2gq (10.4.0-15.0.4) and GHSA-w4g8-mp59-hhc3 (9.2.0-15.0.13) failed every nuxt-app / fullstack combo (9/21 passed). No commit caused it.
 - Override in `kit/kinds/nuxt-app/kind.json`, because no parent release reaches the fix: `@vercel/nft` 1.11.23 (latest) asks `^14.0.7`, and there is no backport below 15.0.14. Audit threshold and nuxt version unchanged. Existing apps: `UPGRADING.md`.
@@ -30,7 +35,7 @@ description: Change history of nuxt-base (newest first)
 - Now `update` stops before the first write (exit 3, `locked_path_taken`) and names every such path; `check` marks them `taken: true`. A file that already has the kit's
   content is recorded as locked. Refused as a whole, not skipped: the kit's other locked files may import the new one.
 - Sweep of the kit's writers: `new` needs an empty dir and `add` refuses existing files; `update` was the only one without a check.
-- Not caught earlier: `new-in-kit` was only tested through `check`. Now through `update` too: free path, app file, same content, symlink, directory, blocked parent folder, unreleased kit. Not released yet.
+- Not caught earlier: `new-in-kit` was only tested through `check`. Now through `update` too: free path, app file, same content, symlink, directory, blocked parent folder, unreleased kit. Released in **v0.5.31**.
 
 ### t6199 — kit auth: a trusted-proxy entry with an empty prefix is a config error
 - `192.0.2.10/` was read as `/0` (`Number('')` is 0), so every address counted as the trusted proxy. Three parsers had it: `runtime/auth/proxy.ts` (API),
@@ -38,7 +43,7 @@ description: Change history of nuxt-base (newest first)
   first slash: `/abc` was already refused, `/1e1`, `/0x8` and `/8/16` were not. A written-out `/0` still works.
 - Sweep: `node:net` `BlockList` is used in these three files only (`isIP` also in `db/connect.ts`, which has no list of addresses). They stay separate copies: each is copied into projects on its own (security without auth, bridge into the UI).
 - Not caught earlier: the tests tried a bad address and `/33`, never an empty prefix. All three specs now run the same list of bad entries.
-- Existing apps: kit/UPGRADING.md (a deployed `.env` with such an entry stops the API at boot). Not released yet.
+- Existing apps: kit/UPGRADING.md (a deployed `.env` with such an entry stops the API at boot). Released in **v0.5.31**.
 
 ### t6082 — node-forge 1.4.3 -> 1.5.0 (high: GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr and six more; 1.4.6 is still affected)
 - Lockfile only, one entry; dev-only path `nuxt > @nuxt/nitro-server > nitropack > listhen` (self-signed certificate of the HTTPS dev server). listhen's own range `^1.4.0` allows it, so no override.

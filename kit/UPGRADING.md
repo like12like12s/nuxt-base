@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.30 -> next
+## 0.5.30 -> 0.5.31
 
 - `package.json` of the UI (`ui/package.json` in a fullstack app) (t6546): in `overrides`, change `js-beautify`'s `glob`
   to `^15.0.14` and add `"@vercel/nft": { "glob": "^15.0.14" }`, then `npm update glob` — two moderate glob advisories
