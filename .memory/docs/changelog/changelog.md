@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6570 — ws 8.23.0 -> 8.23.4 (CI red on e1018df: `gate:ci` npm audit)
+- New high advisories for ws 8.0.0-8.23.3 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525), all memory / DoS. Not caused by e1018df.
+- Lockfile only, one entry; dev-only paths `happy-dom` and `nuxt > @nuxt/devtools`, whose ranges already allow it, so no override. 8.23.4 is the first version outside the range, 13 days old, same publisher, no new dependency or install script.
+- `npm update ws --package-lock-only`, not `npm audit fix`: the latter changed 288 lockfile entries here (nuxt 4.6.4 -> 4.7.1, vite, rolldown).
+- Left below the `gate:ci` threshold (high): the glob / minimatch moderates and one low on tar 8.2.1 (fixed in 8.2.2).
+
 ### t6588 — web-shared 0.5.0: posthog allowlist module
 - New `packages/web-shared/src/posthog.ts`: init options + `before_send` that rebuilds every event from an allowlist (no titles, element text, query, record names in paths, error messages unless asked), replay/flags/external scripts off. Used by jot and thaiscam for the PostHog trial.
 
