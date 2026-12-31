@@ -223,7 +223,7 @@ describe('new — e2e port', () => {
 })
 
 // Finding #12: `npm audit` of a fresh UI reported 8 moderate advisories (minimatch, glob) through packages whose
-// parents have not released a fix. The override is narrow on purpose — only under the four parents that need it.
+// parents have not released a fix. The override is narrow on purpose — only under the parents that need it.
 // t2290: `tar` under @mapbox/node-pre-gyp — every tar 7.x is inside the node-tar advisory range (fixed in 8.0.2+,
 // which needs node >=22; the UI already requires >=24), and node-pre-gyp's latest still asks for ^7.4.0.
 describe('new — dependency overrides of the UI', () => {
@@ -233,7 +233,8 @@ describe('new — dependency overrides of the UI', () => {
       expect(pkg.overrides, kind).toEqual({
         editorconfig: { minimatch: '^11.0.8' },
         'readdir-glob': { minimatch: '^11.0.8' },
-        'js-beautify': { glob: '^14.0.6' },
+        'js-beautify': { glob: '^15.0.14' },
+        '@vercel/nft': { glob: '^15.0.14' },
         '@mapbox/node-pre-gyp': { tar: '^8.0.5' },
       })
     }
@@ -325,7 +326,8 @@ describe('new — deploy presets and CI', () => {
     expect(pkg.overrides).toEqual({
       editorconfig: { minimatch: '^11.0.8' },
       'readdir-glob': { minimatch: '^11.0.8' },
-      'js-beautify': { glob: '^14.0.6' },
+      'js-beautify': { glob: '^15.0.14' },
+      '@vercel/nft': { glob: '^15.0.14' },
       '@mapbox/node-pre-gyp': { tar: '^8.0.5' },
       miniflare: { ws: '^8.23.0' },
     })

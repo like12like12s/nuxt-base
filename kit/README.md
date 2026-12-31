@@ -496,7 +496,7 @@ with `npm view <pkg> version`, never from memory. A fresh project must have no `
 moderate or higher (a step of the kit gate, per directory with a lockfile; `--no-audit` skips it when the registry's
 advisory service is unreachable). Where the fix is only in a transitive dependency whose parent has not released it,
 the UI's `package.json` carries a narrow `overrides` entry (today: `minimatch` under `editorconfig` / `readdir-glob`,
-`glob` under `js-beautify`, `tar` 8 under `@mapbox/node-pre-gyp` — every 7.x is inside the node-tar advisory range and
+`glob` >= 15.0.14 under `js-beautify` and `@vercel/nft`, `tar` 8 under `@mapbox/node-pre-gyp` — every 7.x is inside the node-tar advisory range and
 node-pre-gyp's latest still asks for `^7.4.0`; with the cf-pages preset also `ws` >= 8.23.0 under `miniflare`, which
 pins 8.21.0) — drop an entry as soon as the parent's own range reaches the fixed version. Know what the `tar` entry
 costs: tar 8 is a promise / web-stream API, so node-pre-gyp's own `install` and `package` commands (node streams,

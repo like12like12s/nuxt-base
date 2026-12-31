@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6546 — kit templates: glob >= 15.0.14 under `@vercel/nft` and `js-beautify` (nightly T2 red on 5aa1bf31)
+- `gate:kit` runs `npm audit --audit-level=moderate` in each generated app; GHSA-ph72-6qx5-m2gq (10.4.0-15.0.4) and GHSA-w4g8-mp59-hhc3 (9.2.0-15.0.13) failed every nuxt-app / fullstack combo (9/21 passed). No commit caused it.
+- Override in `kit/kinds/nuxt-app/kind.json`, because no parent release reaches the fix: `@vercel/nft` 1.11.23 (latest) asks `^14.0.7`, and there is no backport below 15.0.14. Audit threshold and nuxt version unchanged. Existing apps: `UPGRADING.md`.
+- Sweep: `nuxt-app/kind.json` is the only kit file that pins `glob`; the two parents above are the paths in the audit report. This repo's own lockfile keeps its glob moderates (below `gate:ci`'s high).
+
 ### t6570 — ws 8.23.0 -> 8.23.4 (CI red on e1018df: `gate:ci` npm audit)
 - New high advisories for ws 8.0.0-8.23.3 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525), all memory / DoS. Not caused by e1018df.
 - Lockfile only, one entry; dev-only paths `happy-dom` and `nuxt > @nuxt/devtools`, whose ranges already allow it, so no override. 8.23.4 is the first version outside the range, 13 days old, same publisher, no new dependency or install script.

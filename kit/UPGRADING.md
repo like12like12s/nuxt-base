@@ -20,6 +20,10 @@ scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-br
 
 ## 0.5.30 -> next
 
+- `package.json` of the UI (`ui/package.json` in a fullstack app) (t6546): in `overrides`, change `js-beautify`'s `glob`
+  to `^15.0.14` and add `"@vercel/nft": { "glob": "^15.0.14" }`, then `npm update glob` — two moderate glob advisories
+  (GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3) cover everything below 15.0.14, and `@vercel/nft` (through `nuxt` >
+  `nitropack`) still asks for `^14`.
 - The deployed `.env` of an app with the auth module (t6199): check `AUTH_TRUSTED_PROXIES` and `AUTH_BRIDGE_TRUSTED_PROXIES` for an entry with
   nothing, or anything but digits, after the slash (`192.0.2.10/`, `192.0.2.0/24/16`). An empty prefix was read as `/0` and trusted every address.
   Now the API refuses to start on such an entry and the UI's auth bridge stays off (it says so in the log). Write `192.0.2.10` or `192.0.2.0/24`.
