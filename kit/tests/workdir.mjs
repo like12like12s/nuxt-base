@@ -1,13 +1,15 @@
 // Where the kit gate puts its temp dirs. One combo writes up to 0.6 GB (node_modules, builds) that is deleted
 // minutes later, so the dirs go to RAM (/dev/shm) when there is room, and to os.tmpdir() when there is not (t6595).
+// Host requirement: logind's RemoveIPC=yes empties a user's /dev/shm when the last login session ends; a gate started
+// outside a session needs lingering for its user (or KIT_GATE_RAM_DIR on another tmpfs).
 // The choice is made per combo, right before it starts: other work on the machine may have taken the memory since.
 //
 // Environment knobs (read at run time):
 //   KIT_GATE_RAM_DIR      tmpfs to use, default /dev/shm; `off` = always os.tmpdir()
-//   KIT_GATE_RAM_MB       room one combo needs, default 1024 (measured peak: 0.6 GB)
+//   KIT_GATE_RAM_MB       room one combo needs, default 1024 (largest seen: 0.6 GB, without e2e and docker)
 //   KIT_GATE_RAM_SPARE_MB memory that must stay available for the processes themselves, default 8192
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statfsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -47,17 +49,19 @@ export function canExecute(ramDir) {
   } catch { return false } finally { if (dir) rmSync(dir, { recursive: true, force: true }) }
 }
 
+// A pid only means something inside its pid namespace: a sandbox or container sharing the tmpfs must not judge ours.
+const pidNamespace = () => { try { return readlinkSync('/proc/self/ns/pid').match(/\d+/)[0] } catch { return '0' } }
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 
 /** A run killed with SIGKILL cannot clean up, and what it leaves in a tmpfs holds memory until a reboot: remove the
- *  dirs whose run (the pid in the name) is gone. */
-export function sweep(ramDir, isAlive = alive) {
+ *  dirs whose run (pid namespace + pid in the name) is gone. */
+export function sweep(ramDir, isAlive = alive, ns = pidNamespace()) {
   const removed = []
   let names = []
   try { names = readdirSync(ramDir) } catch { return removed }
   for (const name of names) {
-    const pid = name.startsWith(PREFIX) && name.slice(PREFIX.length).match(/^(\d+)-/)
-    if (!pid || isAlive(Number(pid[1]))) continue
+    const pid = name.startsWith(PREFIX) && name.slice(PREFIX.length).match(/^(\d+)-(\d+)-/)
+    if (!pid || pid[1] !== ns || isAlive(Number(pid[2]))) continue
     try { rmSync(join(ramDir, name), { recursive: true, force: true }); removed.push(name) } catch { /* another user's */ }
   }
   return removed
@@ -89,7 +93,7 @@ export function workdirs({ keep = false, config = settings(), disk = tmpdir(), p
   return {
     create() {
       const reason = refusal()
-      const dir = mkdtempSync(join(reason ? disk : ramDir, `${PREFIX}${pid}-`))
+      const dir = mkdtempSync(join(reason ? disk : ramDir, `${PREFIX}${pidNamespace()}-${pid}-`))
       if (!reason) open.add(dir)
       return { dir, ram: !reason, reason }
     },

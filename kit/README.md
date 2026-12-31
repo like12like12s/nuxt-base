@@ -526,12 +526,13 @@ the range is refused. A block is probed right before its combo starts — every 
 in which another process holds a port is skipped with a `NOTICE` (`kit/tests/ports.mjs`), so two gate runs or an
 unrelated server on the machine cost a notice, not a combo.
 
-Temp dirs of the kit gate: each combo's dir goes to RAM (`/dev/shm`) when there is room for it, which keeps about 90% of
-a run's writes off the SSD, and to the system temp dir otherwise, with a `NOTICE` naming the reason (`kit/tests/workdir.mjs`;
+Temp dirs of the kit gate: each combo's dir goes to RAM (`/dev/shm`) when there is room for it, which keeps its
+writes off the SSD (1.4 -> 0.15 GB per run, measured without e2e and docker), and to the system temp dir otherwise, with a `NOTICE` naming the reason (`kit/tests/workdir.mjs`;
 the last lines of a run say how many went where). Checked again before every combo; `--keep` always uses the system temp
 dir. Environment knobs, read at run time: `KIT_GATE_RAM_DIR` (default `/dev/shm`, `off` = never RAM), `KIT_GATE_RAM_MB`
-(room one combo needs, default 1024; the largest measured was 0.6 GB) and `KIT_GATE_RAM_SPARE_MB` (memory that must
-stay available for the processes, default 8192).
+(room one combo needs, default 1024; the largest seen was 0.6 GB, without e2e and docker) and `KIT_GATE_RAM_SPARE_MB` (memory that must
+stay available for the processes, default 8192). With logind's `RemoveIPC=yes`, a gate started outside a login session needs lingering for its
+user: otherwise `/dev/shm` is emptied when that user's last session ends.
 
 The unit tests cover composition per kind / preset / module, determinism, every exit code, check / update, generator
 dispatch, the locked runtime at the source — `runtime-api` (trace id, error shape, pagination, health, createApi),

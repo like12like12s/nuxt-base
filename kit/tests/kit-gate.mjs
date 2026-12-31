@@ -106,9 +106,9 @@ function cleanupAll() {
   for (const [project, cwd] of composeProjects) spawnSync('docker', ['compose', '-p', project, '-f', 'docker-compose.yml', 'down', '-v', '--remove-orphans'], { cwd, stdio: 'ignore' })
   for (const id of containers) spawnSync('docker', ['rm', '-f', id], { stdio: 'ignore' })
   for (const tag of images) spawnSync('docker', ['rmi', '-f', tag], { stdio: 'ignore' })
-  if (!flags.keep) for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+  if (!flags.keep) for (const dir of dirs) try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }) } catch (e) { console.error(`could not remove ${dir}: ${e.message}`) }
 }
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { cleanupAll(); process.exit(130) })
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { cleanupAll(); process.exit(130) })
 
 class StepError extends Error {}
 
@@ -569,15 +569,17 @@ const concurrency = Math.max(1, Number(flags.concurrency) || Math.min(4, Math.fl
 console.log(`kit gate: ${selected.length} job(s), concurrency ${concurrency}, ports ${PORT_BASE}-${PORT_MAX}, docker ${docker ? 'yes' : 'NO (image builds skipped)'}, mysql ${mysqlUrl ? (process.env.TEST_MYSQL_URL ? 'TEST_MYSQL_URL' : 'throwaway container') : selected.some((c) => c.runtime || c.db === 'mysql') ? 'NO (MySQL runs skipped)' : 'not needed'}, layer local=${localRef} tag=${tagRef}`)
 const queue = selected.map((combo) => ({ combo, index: combo.runtime ? combos.length : combos.indexOf(combo) }))
 const results = []
-await Promise.all(Array.from({ length: concurrency }, async () => {
-  for (let job = queue.shift(); job; job = queue.shift()) {
-    const r = await gateCombo(job.combo, job.index)
-    results.push(r)
-    console.log(r.skipped ? `skipped ${r.combo.id}  (no MySQL)` : r.ok ? `ok      ${r.combo.id}  (${r.seconds}s, ${r.steps} steps)` : `FAILED  ${r.combo.id}  kind=${r.combo.kind}  step="${r.step}"  (${r.seconds}s)`)
-  }
-}))
-await dropSchemas()
-cleanupAll()
+// `finally`: an error outside a combo's own try must not leave the open dirs (RAM) and children behind.
+try {
+  await Promise.all(Array.from({ length: concurrency }, async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      const r = await gateCombo(job.combo, job.index)
+      results.push(r)
+      console.log(r.skipped ? `skipped ${r.combo.id}  (no MySQL)` : r.ok ? `ok      ${r.combo.id}  (${r.seconds}s, ${r.steps} steps)` : `FAILED  ${r.combo.id}  kind=${r.combo.kind}  step="${r.step}"  (${r.seconds}s)`)
+    }
+  }))
+  await dropSchemas()
+} finally { cleanupAll() }
 
 const failed = results.filter((r) => !r.ok)
 for (const r of failed) {

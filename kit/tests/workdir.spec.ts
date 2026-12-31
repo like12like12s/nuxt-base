@@ -25,7 +25,7 @@ describe('kit gate work dirs', () => {
   it('uses RAM when both the tmpfs and the memory have room', () => {
     const { dir, ram: inRam, reason } = make().create()
     expect({ inRam, reason }).toEqual({ inRam: true, reason: null })
-    expect(dir.startsWith(join(ram, `nuxt-base-kit-gate-${process.pid}-`))).toBe(true)
+    expect(dir).toMatch(new RegExp(`/ram/nuxt-base-kit-gate-\\d+-${process.pid}-`))
     expect(existsSync(dir)).toBe(true)
   })
 
@@ -70,9 +70,9 @@ describe('kit gate work dirs', () => {
   })
 
   it('sweeps only the dirs of runs that are gone', () => {
-    for (const name of ['nuxt-base-kit-gate-11-abc', 'nuxt-base-kit-gate-22-abc', 'nuxt-base-kit-gate-probe-abc', 'other-11-abc']) mkdirSync(join(ram, name))
-    expect(sweep(ram, (pid: number) => pid === 22)).toEqual(['nuxt-base-kit-gate-11-abc'])
-    expect(readdirSync(ram).sort()).toEqual(['nuxt-base-kit-gate-22-abc', 'nuxt-base-kit-gate-probe-abc', 'other-11-abc'])
+    for (const name of ['nuxt-base-kit-gate-7-11-abc', 'nuxt-base-kit-gate-7-22-abc', 'nuxt-base-kit-gate-8-11-abc', 'nuxt-base-kit-gate-probe-abc', 'other-11-abc']) mkdirSync(join(ram, name))
+    expect(sweep(ram, (pid: number) => pid === 22, '7')).toEqual(['nuxt-base-kit-gate-7-11-abc'])
+    expect(readdirSync(ram).sort()).toEqual(['nuxt-base-kit-gate-7-22-abc', 'nuxt-base-kit-gate-8-11-abc', 'nuxt-base-kit-gate-probe-abc', 'other-11-abc'])
     expect(sweep(join(root, 'missing'))).toEqual([])
   })
 
