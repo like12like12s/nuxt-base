@@ -35,11 +35,12 @@ exit  meaning
 2     usage — bad flag or name, missing --kind / --dir, not a scaffolded project (check / update / add),
       `add`: a `kit:anchor` comment the generator needs was removed (code `anchor_missing`; nothing is written),
       a route that names a parameter twice (`duplicate_param`), `--og` without the og module in a fullstack
-      project (`og_unavailable`)
+      project (`og_unavailable`), a resource named like a table of the kit (`users`, `audit`, `service-tokens`: `reserved_name`)
+      · `new`: UI and API on the same port, or a derived UI port above 65535
 3     the target dir exists and is not empty (`new`) · a generator's output file already exists (`add`)
-      · `update`: the app has its own file at a path the kit newly locks (code `locked_path_taken`; nothing is written)
+      · `update`: the app has something of its own at a path the kit locks (code `locked_path_taken`; nothing is written)
 4     unknown or incompatible kind, module (also: planned) or preset · no generator for that type in the project
-      · `update`: the project is at a NEWER kit than the one running (code `kit_older`; nothing is written)
+      · `check` / `update` / `add`: the project is at a NEWER kit than the one running (code `kit_older`; nothing is written)
 70    internal error (a kit or generator bug). Deliberately not 1, so a crash never reads as drift.
 ```
 
@@ -57,7 +58,7 @@ check   { ok, dir, clean, state: "clean"|"drift"|"kit-unreleased",
           kit: { project, current, commit: "<sha>"|null, unreleased, note? }, layer: { current, latest, behind } | null,
           drift[{ path, reason: "modified"|"missing"|"outdated"|"new-in-kit"|"removed-from-kit", taken?: true }],
           unreleased[{ path, reason: "outdated"|"new-in-kit"|"removed-from-kit", taken?: true }], warnings[] }
-update  { ok, dir, kit: { from, to, commit, unreleased, note? }, updated[], orphaned[],
+update  { ok, dir, kit: { from, to, commit, unreleased, note? }, updated[], overwritten[], orphaned[],
           layer: { from, to, file } | null, notes[{ from, to, items[] }], warnings[] }
 update --show   { ok, dir, path, owner: "app"|"kit", kit: { project, current, commit, unreleased, note? }, content }
                 (without --json: the file itself on stdout, byte for byte; unknown path = exit 2, code `unknown_file`)
@@ -125,6 +126,7 @@ list    { ok, kitVersion, layerRef, kinds[{ name, description, parts[{ type, dir
 ```
 modified          the file on disk differs from the recorded hash (someone edited a locked file)
 missing           a locked file is gone
+                  (either with `taken: true`: a directory is at the path, or a file where its folder was — `update` stops on it)
 outdated          the kit ships a newer version of the file
 new-in-kit        the kit now locks a path this project's manifest does not list; `taken: true` = the app has something of
                   its own there (other content than the kit's file, or a parent that is no folder), and `update` will stop on it
@@ -164,7 +166,8 @@ therefore drift even though the manifest still records the new one.
 
 `update` writes the current locked files, replaces the old layer tag with the new one in the UI's `package.json` (installed
 layer — then run `npm install`, a warning says so) or `nuxt.config.ts` (a `github:` extends), and
-rewrites `.scaffold.json`. It never touches an app-owned file and never deletes: a file the kit dropped is reported as
+rewrites `.scaffold.json`. A local edit in a locked file is replaced too; such files are listed in
+`overwritten[]` and in a warning. It never touches an app-owned file and never deletes: a file the kit dropped is reported as
 `orphaned` and left in place; a layer ref it cannot find in `nuxt.config.ts` is a warning, and `check` keeps failing.
 It does not change `package.json` — dependency bumps stay a deliberate, reviewed change.
 
@@ -176,8 +179,10 @@ api/src/app.ts`) or written where it does not exist yet. Files that `add` genera
 `update` never downgrades: when the project's manifest names a kit version newer than the running kit (semver
 compare of `kit` in `.scaffold.json` with the kit's version) it stops with exit 4 / code `kit_older` before reading
 or writing anything else — an older kit would re-copy its older locked files over newer ones. Use the newer kit.
+`check` (it would call newer files `outdated`) and `add` (its code is written for older locked files) stop the same way.
+`add` in a project at an OLDER kit goes on, and the first line of `next` says to run `update`.
 
-`update` never takes over a file of the app: when the kit newly locks a path where the app has something of its own, it
+`update` never takes over a file of the app: when the kit locks a path where the app has something of its own, it
 stops with exit 3 / code `locked_path_taken`, names every such path and writes nothing. Move or rename the file, or
 delete it to take the kit's, and run it again. A file that already has the kit's content is recorded as locked.
 
@@ -303,7 +308,7 @@ kit: it runs no command, so derived files (`openapi.json`, the typed client) are
 `lib/names.mjs` gives every spelling of a name (`order-lines` -> `OrderLine`, `order_lines`, …); `lib/i18n.mjs` holds
 the words generated pages say, per language — a generator takes them with `text(langOf(manifest))`, never a literal. A name whose
 identifier would be a reserved word or shadow a built-in type (`delete`, `classes`, `errors`) is refused (exit 2,
-code `reserved_name`), and so is a route path that uses one parameter name twice (`orders/[id]/lines/[id]` — exit 2,
+code `reserved_name`), and so is a resource named like a table of the kit's first migration, and a route path that uses one parameter name twice (`orders/[id]/lines/[id]` — exit 2,
 `duplicate_param`; a resource name is one word and has no parameter of its own). `update` / `add` never write through a symlink that leaves the project (`path_escape`).
 
 ```

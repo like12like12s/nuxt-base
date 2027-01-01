@@ -4,6 +4,15 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6793 — kit generator: input and version guards (t6784 review, findings 1-7, all confirmed)
+- `add resource users | audit | service-tokens` is refused (`reserved_name`): the kit's 0001_base owns those tables. A test holds the list to the migration.
+- `check` and `add` stop with `kit_older` (exit 4) on a project at a newer kit, as `update` did. `check` used to call the newer files `outdated`. `add` in a project at an older kit goes on; the first `next` line says to run `update`. The text of `check` names the project's kit when it differs.
+- `update` lists local edits it replaced in `overwritten[]` and a warning (it said only `updated`).
+- `new`: UI and API on one port, or a derived UI port above 65535, is exit 2. Stored answers of existing projects are not refused.
+- The layer bump edits only the layer's own spec; another dependency at the same version was bumped too.
+- `singular()`: caches, houses, sizes, movies and their like. A directory at a locked path is drift, not a crash (exit 70); `update` stops on it before writing.
+- Sweep: the same version and path guards checked in new / add / check / update; `update --show` was already guarded.
+
 ### t6595 — kit gate: temp dirs in RAM (`/dev/shm`) while there is room
 - Each run wrote 20 throwaway apps to the SSD. New `kit/tests/workdir.mjs` picks the place per combo, right before it starts: tmpfs when it has room (1 GB per open combo) and 8 GB of memory stays available, else the system temp dir with a `NOTICE`. `--keep` = always disk. Knobs: `KIT_GATE_RAM_*` (usage.md).
 - Dirs carry the run's pid namespace + pid; the next run removes those of a SIGKILLed one, which would otherwise hold memory until a reboot.

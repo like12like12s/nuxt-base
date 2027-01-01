@@ -132,6 +132,20 @@ describe('new — composition', () => {
     expect(ports(['--api-port', '4100'])).toEqual([4100, 4101])
     expect(ports(['--port', '4200', '--api-port', '4100'])).toEqual([4100, 4200])
   })
+
+  it('ports: a pair that cannot run is refused (exit 2) — but an existing project that stored one still checks', () => {
+    for (const args of [['--port', '3000', '--api-port', '3000'], ['--port', '65535'], ['--api-port', '65535']]) {
+      const { r } = scaffold(['--kind', 'fullstack', ...args])
+      expect(r.status, args.join(' ')).toBe(2)
+      expect(r.json).toMatchObject({ ok: false, code: 'usage' })
+    }
+    expect(scaffold(['--kind', 'api', '--port', '65535']).r.status).toBe(0) // one part, one port
+    const { dir } = scaffold(['--kind', 'fullstack'])
+    const manifest = JSON.parse(read(dir, '.scaffold.json'))
+    manifest.answers.port = manifest.answers.apiPort
+    writeFileSync(join(dir, '.scaffold.json'), JSON.stringify(manifest))
+    expect(cli(['check', dir, '--json']).status).toBeLessThan(2) // clean or drift, never a refusal
+  })
 })
 
 // Test tiers per GATE.md (git-hooks): gate never builds or opens a browser; test:smoke is the authored @smoke

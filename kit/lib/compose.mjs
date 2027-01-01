@@ -121,12 +121,15 @@ function resolveModules(kit, kind, requested) {
   return ['base', ...[...names].filter((n) => n !== 'base').sort()]
 }
 
-function resolvePorts(kind, port, apiPort) {
+function resolvePorts(kind, port, apiPort, lenient) {
   const types = kind.parts.map((p) => p.type)
   if (types.includes('api') && types.includes('ui')) {
     // Port pairing: API = base, UI = base + 1. `--port` alone is the base; with `--api-port`, `--port` is the UI port.
     const api = apiPort ?? port ?? 3000
     const ui = apiPort != null && port != null ? port : api + 1
+    // Stored answers are not refused (lenient): a project generated before this check must still check / update.
+    if (!lenient && ui === api) throw usageError(`--port and --api-port are both ${api} — the UI and the API need a port each`)
+    if (!lenient && ui > 65535) throw usageError(`the UI port would be ${ui} (API port + 1) — pick an API port below 65535, or give both --port and --api-port`)
     return { api, ui }
   }
   const only = port ?? apiPort ?? 3000
@@ -177,7 +180,7 @@ export function resolveSelection(kit, input) {
 
   const { context, warnings } = validateContext(input.context ?? {}, input.lenient === true)
   const hasUi = kind.parts.some((p) => p.type === 'ui')
-  const ports = resolvePorts(kind, input.port, input.apiPort)
+  const ports = resolvePorts(kind, input.port, input.apiPort, input.lenient === true)
   const deployCtx = {}
   for (const key of Object.keys(PLACEHOLDER)) if (context.deploy?.[key]) deployCtx[key] = String(context.deploy[key])
 

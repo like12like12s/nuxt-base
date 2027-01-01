@@ -1,14 +1,23 @@
 // Names a generator derives from the one kebab-case name it is given (`order-lines`).
 const cap = (word) => word.charAt(0).toUpperCase() + word.slice(1)
 
+// Plurals the spelling rules below get wrong: -ies of a word in -ie (`cookies` is not `cooky`), -ches of a word in -che,
+// -uses / -ases where the usual reading of the ending does not hold.
+const IRREGULAR = new Map(Object.entries({
+  news: 'news', series: 'series', species: 'species',
+  movies: 'movie', cookies: 'cookie', calories: 'calorie', zombies: 'zombie', selfies: 'selfie', rookies: 'rookie', brownies: 'brownie', smoothies: 'smoothie', hoodies: 'hoodie', ties: 'tie', pies: 'pie',
+  caches: 'cache', niches: 'niche', headaches: 'headache', avalanches: 'avalanche',
+  uses: 'use', fuses: 'fuse', excuses: 'excuse', aliases: 'alias', canvases: 'canvas', quizzes: 'quiz',
+}))
+
 /** `order-lines` -> `order-line` · `categories` -> `category` · `boxes` -> `box` · `status` stays `status`. */
 export function singular(kebab) {
   const parts = kebab.split('-')
   const last = parts.pop()
   let one = last
-  if (['news', 'series', 'species'].includes(last)) one = last
+  if (IRREGULAR.has(last)) one = IRREGULAR.get(last)
   else if (/[^aeiou]ies$/.test(last)) one = last.slice(0, -3) + 'y'
-  else if (/(ches|shes|sses|xes|zes|uses)$/.test(last)) one = last.slice(0, -2)
+  else if (/(ches|shes|sses|xes|[tz]zes|(?<![ao])uses)$/.test(last)) one = last.slice(0, -2)
   else if (last.endsWith('s') && !/(ss|us|is)$/.test(last)) one = last.slice(0, -1)
   return [...parts, one].join('-')
 }

@@ -5,9 +5,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { cleanup, cli, read, snapshot, tmp } from './helpers'
+import { cleanup, cli, KIT_ROOT, read, snapshot, tmp } from './helpers'
 // @ts-expect-error plain ESM, no types
 import { names, singular } from '../lib/names.mjs'
+// @ts-expect-error plain ESM, no types
+import { BASE_TABLES } from '../modules/api/generators/resource.mjs'
 
 afterAll(cleanup)
 
@@ -27,7 +29,8 @@ describe('names', () => {
       title: 'Order Lines', oneTitle: 'Order Line', constant: 'ORDER_LINES',
     })
   })
-  it.each([['orders', 'order'], ['categories', 'category'], ['boxes', 'box'], ['batches', 'batch'], ['addresses', 'address'], ['statuses', 'status'], ['status', 'status'], ['news', 'news'], ['keys', 'key'], ['people', 'people']])('singular(%s) = %s', (plural, one) => {
+  it.each([['orders', 'order'], ['categories', 'category'], ['boxes', 'box'], ['batches', 'batch'], ['addresses', 'address'], ['statuses', 'status'], ['status', 'status'], ['news', 'news'], ['keys', 'key'], ['people', 'people'],
+    ['caches', 'cache'], ['houses', 'house'], ['warehouses', 'warehouse'], ['clauses', 'clause'], ['sizes', 'size'], ['prizes', 'prize'], ['movies', 'movie'], ['cookies', 'cookie'], ['aliases', 'alias'], ['quizzes', 'quiz'], ['waltzes', 'waltz'], ['buses', 'bus'], ['order-sizes', 'order-size']])('singular(%s) = %s', (plural, one) => {
     expect(singular(plural)).toBe(one)
   })
 })
@@ -119,6 +122,41 @@ describe('add resource', () => {
     expect(r.json).toMatchObject({ ok: false, code: 'reserved_name' })
     expect(r.json.message).toContain(why)
     expect(snapshot(dir)).toEqual(before)
+  })
+
+  // t6793: `add resource users` wrote a second createTable('users') and a second `users` in Schema, and said ok
+  it('a resource named like a table of the kit is refused before anything is written', () => {
+    const migration = read(KIT_ROOT, 'runtime/db/schema.ts')
+    expect([...migration.matchAll(/createTable\('(\w+)'\)/g)].map((m) => m[1])).toEqual(BASE_TABLES) // the list is the migration's
+    const dir = project(['--kind', 'api', '--with', 'api'])
+    const before = snapshot(dir)
+    for (const table of BASE_TABLES as string[]) {
+      const r = add(dir, 'resource', table.replaceAll('_', '-'))
+      expect(r.status, table).toBe(2)
+      expect(r.json).toMatchObject({ ok: false, code: 'reserved_name' })
+      expect(r.json.message).toContain(`already creates the table ${table}`)
+    }
+    expect(snapshot(dir)).toEqual(before)
+    expect(add(dir, 'resource', 'app-users').status).toBe(0)
+  })
+
+  // t6793: add had no version check at all, in either direction
+  it('a project at a newer kit is refused (exit 4, kit_older); one at an older kit is told to update first', () => {
+    const dir = project(['--kind', 'api', '--with', 'api'])
+    const manifest = JSON.parse(read(dir, '.scaffold.json'))
+    const at = (kit: string) => writeFileSync(join(dir, '.scaffold.json'), JSON.stringify({ ...manifest, kit }, null, 2) + '\n')
+    at('99.0.0')
+    const before = snapshot(dir)
+    const newer = add(dir, 'resource', 'orders')
+    expect(newer.status).toBe(4)
+    expect(newer.json).toMatchObject({ ok: false, code: 'kit_older' })
+    expect(snapshot(dir)).toEqual(before)
+    at('0.2.0')
+    const older = add(dir, 'resource', 'orders')
+    expect(older.status).toBe(0)
+    expect(older.json.next[0]).toMatch(/project is at kit 0\.2\.0.*scaffold update/)
+    at(manifest.kit)
+    expect(add(dir, 'resource', 'invoices').json.next.join('\n')).not.toContain('scaffold update')
   })
 
   it('ordinary names that merely contain such a word are fine', () => {

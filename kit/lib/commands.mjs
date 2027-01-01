@@ -24,6 +24,13 @@ function readManifest(dir) {
   }
 }
 
+// A project generated (or updated) by a NEWER kit: this kit's older files say nothing about it. Everything that compares
+// with or writes from the kit stops here — never a downgrade, never "outdated" for a file that is ahead.
+function refuseNewerProject(kit, manifest, dir, command, why) {
+  if (!/^\d+\.\d+\.\d+$/.test(manifest.kit ?? '') || compareVersions(manifest.kit, kit.version) <= 0) return
+  throw incompatible('kit_older', `${command}: ${dir} is at kit ${manifest.kit}, this kit is ${kit.version} — ${why}. Run it with kit ${manifest.kit} or newer.`)
+}
+
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const LAYER_TAG = new RegExp(`${escapeRe(LAYER_REPO)}#v\\d+\\.\\d+\\.\\d+`, 'g')
 
@@ -42,6 +49,11 @@ function layerRefInPackage(file) {
   const pkg = JSON.parse(readFileSync(file, 'utf8'))
   return refOfSpec(pkg.devDependencies?.[LAYER_PACKAGE] ?? pkg.dependencies?.[LAYER_PACKAGE])
 }
+
+// package.json with the layer's own spec moved from one release tag to another. Edited as text to keep the app's
+// formatting; only the LAYER_PACKAGE entry — another dependency may pin the same version number.
+const LAYER_SPEC = new RegExp(`"${escapeRe(LAYER_PACKAGE)}"\\s*:\\s*"[^"]*"`, 'g')
+const bumpLayerSpec = (text, from, to) => text.replace(LAYER_SPEC, (entry) => entry.split(from).join(to))
 
 export function cmdNew(kit, opts) {
   if (!opts.dir) throw usageError('--dir <target> is required')
@@ -113,7 +125,8 @@ function diff(kit, dir) {
     if (!(path in plan.locked)) { drift.push({ path, reason: 'removed-from-kit' }); continue }
     const abs = inside(dir, path)
     if (!(path in recorded)) { drift.push({ path, reason: 'new-in-kit', ...(takenByApp(dir, path, plan.locked[path]) ? { taken: true } : {}) }); continue }
-    if (!existsSync(abs)) drift.push({ path, reason: 'missing' })
+    if (!existsSync(abs)) drift.push({ path, reason: 'missing', ...(canHoldFiles(dir, path) ? {} : { taken: true }) })
+    else if (!statSync(abs).isFile()) drift.push({ path, reason: 'modified', taken: true }) // a directory: nothing to hash, nothing update can write over
     // bareHash: a manifest written before the `sha256:` prefix holds bare hex — the same file is not drift.
     else if (sha256(readFileSync(abs)) !== bareHash(recorded[path])) drift.push({ path, reason: 'modified' })
     else if (bareHash(recorded[path]) !== bareHash(plan.locked[path])) drift.push({ path, reason: 'outdated' })
@@ -160,6 +173,7 @@ const kitInfo = (kit, source, extra) => ({
 
 export function cmdCheck(kit, opts) {
   const dir = resolve(opts.dir ?? '.')
+  refuseNewerProject(kit, readManifest(dir), dir, 'check', 'an older kit cannot tell whether a newer project is clean')
   const { manifest, drift, unreleased, layer, source, warnings } = diff(kit, dir)
   const clean = drift.length === 0 && !layer?.behind
   // `kit-unreleased`: the project itself is clean — what differs is work in the kit that no release has yet.
@@ -193,18 +207,18 @@ export function cmdUpdate(kit, opts) {
   const dir = resolve(opts.dir ?? '.')
   // Never downgrade: a project generated (or updated) by a NEWER kit would get this kit's older locked files — fixes
   // silently undone — and still report ok. Refused before anything is read or written.
-  const projectKit = readManifest(dir).kit ?? null
-  if (/^\d+\.\d+\.\d+$/.test(projectKit ?? '') && compareVersions(projectKit, kit.version) > 0) {
-    throw incompatible('kit_older', `update: ${dir} is at kit ${projectKit}, this kit is ${kit.version} — an older kit never updates a newer project (it would downgrade its locked files). Run the update with kit ${projectKit} or newer.`)
-  }
+  refuseNewerProject(kit, readManifest(dir), dir, 'update', 'an older kit never updates a newer project (it would downgrade its locked files)')
   if (opts.show !== undefined) return showFile(kit, dir, opts.show)
   const { manifest, plan, drift, unreleased, layer, fromConfig, source, warnings } = diff(kit, dir)
   // A path the manifest does not list is the app's, also when this kit wants to lock it. Refused as a whole, before the
   // first write: without that one file the other locked files of this kit may not work.
   const taken = [...drift, ...unreleased].filter((d) => d.taken).map((d) => d.path).sort()
   if (taken.length) {
-    throw existsError(`update: kit ${kit.version} now locks ${taken.length} path(s) where ${dir} has something of its own (the path itself or a parent folder of it): ${taken.join(', ')} — nothing was written. Compare each with the kit's file (\`scaffold update --show <path>\`), move or rename yours (and what imports it), or delete it to take the kit's, then run update again.`, 'locked_path_taken')
+    throw existsError(`update: kit ${kit.version} locks ${taken.length} path(s) where ${dir} has something of its own (the path itself or a parent folder of it): ${taken.join(', ')} — nothing was written. Compare each with the kit's file (\`scaffold update --show <path>\`), move or rename yours (and what imports it), or delete it to take the kit's, then run update again.`, 'locked_path_taken')
   }
+  // Locked files are the kit's, so an edit in one is replaced — but it may exist nowhere else (not committed): say which.
+  const overwritten = drift.filter((d) => d.reason === 'modified' && takenByApp(dir, d.path, plan.locked[d.path])).map((d) => d.path)
+  if (overwritten.length) warnings.push(`local edits in ${overwritten.length} locked file(s) were overwritten with the kit's version: ${overwritten.join(', ')} — if you need them, take them from git and move them to a file the app owns`)
   const updated = []
   const orphaned = []
   // update brings the project to THIS kit, released or not (the warning says which) — both lists are applied.
@@ -221,8 +235,9 @@ export function cmdUpdate(kit, opts) {
     const pkgFile = join(dir, ui.dir, 'package.json')
     const tag = (ref) => `/v${ref.slice(LAYER_REPO.length + 2)}.tar.gz`
     const pkgText = layer.installed ? readFileSync(pkgFile, 'utf8') : null
-    if (pkgText?.includes(tag(layer.current))) {
-      writeFileSync(pkgFile, pkgText.split(tag(layer.current)).join(tag(layer.latest)))
+    const bumped = pkgText && bumpLayerSpec(pkgText, tag(layer.current), tag(layer.latest))
+    if (bumped !== pkgText) {
+      writeFileSync(pkgFile, bumped)
       layerChange = { from: layer.current, to: layer.latest, file: posix.join(ui.dir, 'package.json') }
       warnings.push(`layer tag bumped in ${posix.join(ui.dir, 'package.json')} — run npm install in ${ui.dir || '.'} before the next build (nuxtBase() refuses a stale install)`)
     } else if (layer.installed) {
@@ -242,7 +257,7 @@ export function cmdUpdate(kit, opts) {
   if (text !== readFileSync(join(dir, MANIFEST), 'utf8')) writeFileSync(join(dir, MANIFEST), text)
   // What update cannot do: changes in files the app owns. kit/UPGRADING.md lists them per version step.
   const notes = upgradeNotes(kit, manifest.kit ?? null, source.unreleased)
-  return { exit: EXIT.OK, result: { ok: true, dir, kit: kitInfo(kit, source, { from: manifest.kit ?? null, to: kit.version }), updated, orphaned, layer: layerChange, notes, warnings } }
+  return { exit: EXIT.OK, result: { ok: true, dir, kit: kitInfo(kit, source, { from: manifest.kit ?? null, to: kit.version }), updated, overwritten, orphaned, layer: layerChange, notes, warnings } }
 }
 
 export function cmdList(kit) {
@@ -293,6 +308,7 @@ export async function cmdAdd(kit, opts) {
   if (reserved) throw usageError(`add ${type}: "${name}" cannot be used as a name — ${reserved}. Pick a more specific one (e.g. ${name}-${type === 'job' ? 'job' : type === 'page' ? 'page' : 'records'}).`, 'reserved_name')
   const dir = resolve(opts.dir ?? '.')
   const manifest = readManifest(dir)
+  refuseNewerProject(kit, manifest, dir, `add ${type}`, "an older kit's generator does not fit the project's newer locked files")
   const plan = composeFromManifest(kit, manifest)
 
   const units = []
@@ -388,7 +404,12 @@ export async function cmdAdd(kit, opts) {
     result: {
       ok: true, dir, type, name, generator: found.unit.name, files: files.map((f) => f.path), patched: [...patched.keys()],
       ...(tiersFiles.length ? { tiers: tiersFiles } : {}),
-      next: [...(out.next ?? []), ...skipped.map((s) => `${s.path}: no \`kit:anchor ${s.anchor}\` there — if you want it, add by hand: ${s.insert.trim()}`), ...tierNotes],
+      next: [
+        // Not refused: most generators still fit, and an update can be more than the owner wants right now.
+        ...(compareVersions(manifest.kit, kit.version) < 0 ? [`this project is at kit ${manifest.kit ?? 'unknown'}, the generated code is written for kit ${kit.version} — run \`scaffold update\` before the gate, or it may use locked files the project does not have yet`] : []),
+        ...(out.next ?? []), ...skipped.map((s) => `${s.path}: no \`kit:anchor ${s.anchor}\` there — if you want it, add by hand: ${s.insert.trim()}`),
+        ...tierNotes,
+      ],
     },
   }
 }

@@ -9,6 +9,10 @@ import { usageError } from '../../../lib/errors.mjs'
 import { langOf, text } from '../../../lib/i18n.mjs'
 import { names } from '../../../lib/names.mjs'
 
+// Tables of the kit's own first migration (runtime/db/schema.ts, BaseTables): a resource of that name would create the
+// table a second time and give the Schema two types for it. A unit test holds this list to the migration.
+export const BASE_TABLES = ['users', 'audit', 'service_tokens']
+
 function nextSequence(apiDir) {
   const dir = join(apiDir, 'src/db/migrations')
   const taken = existsSync(dir) ? readdirSync(dir).map((file) => /^(\d{4})_/.exec(file)?.[1]).filter(Boolean).map(Number) : []
@@ -17,6 +21,7 @@ function nextSequence(apiDir) {
 
 export default function generate({ name, dir, manifest, parts, options }) {
   const n = names(name)
+  if (BASE_TABLES.includes(n.snake)) throw usageError(`add resource: "${name}" cannot be used as a name — the kit's 0001_base migration already creates the table ${n.snake}. Pick a more specific one (e.g. app-${name}).`, 'reserved_name')
   const auth = manifest.modules.includes('auth')
   // The `editor` role belongs to the example resource: a project created with --no-sample only has `admin` until the
   // app adds roles of its own (src/auth/roles.ts), so writes are admin-only there and the matrix has no editor column.

@@ -518,3 +518,75 @@ describe('layer tag: nuxt.config.ts is what counts (t1088)', () => {
     expect(cli(['check', dir, '--json']).status).toBe(0)
   })
 })
+
+describe('what check / update say about a project (t6793)', () => {
+  it('check with an older kit than the project is refused (exit 4, kit_older), never "outdated" drift', () => {
+    const kit = cloneKit('1.0.0')
+    const dir = project(['--kind', 'api'], kit)
+    setKitVersion(kit, '0.9.0')
+    appendFileSync(join(kit, 'runtime/api/log.ts'), '\n// an older form\n')
+    const r = cli(['check', dir, '--json'], { kit })
+    expect(r.status).toBe(4)
+    expect(r.json).toMatchObject({ ok: false, code: 'kit_older' })
+    expect(r.json.message).toContain('is at kit 1.0.0, this kit is 0.9.0')
+  })
+
+  it('the text form names the version of the project when it is not the one of the kit', () => {
+    const kit = cloneKit('1.0.0')
+    const dir = project(['--kind', 'api'], kit)
+    expect(cli(['check', dir], { kit }).stdout).not.toContain('project at')
+    setKitVersion(kit, '1.1.0')
+    expect(cli(['check', dir], { kit }).stdout).toContain('(kit 1.1.0; project at kit 1.0.0)')
+  })
+
+  it('update names the local edits it overwrote — not files that were only outdated, missing or already the kit\'s', () => {
+    const kit = cloneKit('1.0.0')
+    const dir = project(['--kind', 'api', '--with', 'api'], kit)
+    appendFileSync(join(dir, 'src/kit/api/env.ts'), '\n// my edit\n')
+    rmSync(join(dir, 'src/kit/api/shutdown.ts'))
+    for (const file of ['log', 'errors']) appendFileSync(join(kit, `runtime/api/${file}.ts`), '\n// kit 1.1\n')
+    writeFileSync(join(dir, 'src/kit/api/errors.ts'), cli(['update', dir, '--show', 'src/kit/api/errors.ts'], { kit }).stdout)
+    const r = cli(['update', dir, '--json'], { kit })
+    expect(r.status).toBe(0)
+    expect(r.json.updated).toEqual(['src/kit/api/env.ts', 'src/kit/api/errors.ts', 'src/kit/api/log.ts', 'src/kit/api/shutdown.ts'])
+    expect(r.json.overwritten).toEqual(['src/kit/api/env.ts'])
+    expect(r.json.warnings).toEqual([expect.stringMatching(/overwritten.*src\/kit\/api\/env\.ts/)])
+    expect(cli(['update', dir, '--json'], { kit }).json).toMatchObject({ updated: [], overwritten: [], warnings: [] })
+    appendFileSync(join(dir, 'src/kit/api/env.ts'), '\n// again\n')
+    expect(cli(['update', dir], { kit }).stdout).toContain('src/kit/api/env.ts  (your edit was overwritten)')
+  })
+
+  it('the layer bump leaves another dependency at the same version alone', () => {
+    const kit = cloneKit('1.0.0')
+    const dir = project(['--kind', 'nuxt-app'], kit)
+    const other = 'https://github.com/x/other/archive/refs/tags/v1.0.0.tar.gz'
+    const pkg = JSON.parse(read(dir, 'package.json'))
+    pkg.dependencies = { ...pkg.dependencies, other }
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
+    setKitVersion(kit, '1.1.0')
+    expect(cli(['update', dir, '--json'], { kit }).json.layer).toMatchObject({ file: 'package.json' })
+    const after = JSON.parse(read(dir, 'package.json'))
+    expect(after.dependencies.other).toBe(other)
+    expect(after.devDependencies['@like12like12s/nuxt-base']).toContain('/v1.1.0.tar.gz')
+  })
+
+  it('a directory at a locked path, or a file where its folder was, is drift — and update stops before writing', () => {
+    const dir = project(['--kind', 'api'])
+    rmSync(join(dir, 'src/kit/api/env.ts'))
+    mkdirSync(join(dir, 'src/kit/api/env.ts'))
+    appendFileSync(join(dir, 'src/kit/api/log.ts'), '\n// edited\n')
+    const check = cli(['check', dir, '--json'])
+    expect(check.status, check.stderr).toBe(1)
+    expect(check.json.drift).toContainEqual({ path: 'src/kit/api/env.ts', reason: 'modified', taken: true })
+    const before = snapshot(dir)
+    const update = cli(['update', dir, '--json'])
+    expect(update.status).toBe(3)
+    expect(update.json).toMatchObject({ ok: false, code: 'locked_path_taken' })
+    expect(snapshot(dir)).toEqual(before)
+
+    rmSync(join(dir, 'src/kit/api'), { recursive: true })
+    writeFileSync(join(dir, 'src/kit/api'), 'a file\n')
+    expect(cli(['check', dir, '--json']).json.drift).toContainEqual({ path: 'src/kit/api/env.ts', reason: 'missing', taken: true })
+    expect(cli(['update', dir, '--json']).json.code).toBe('locked_path_taken')
+  })
+})
