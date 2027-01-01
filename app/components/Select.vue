@@ -1,9 +1,9 @@
 <template>
   <div class="relative" v-bind="wrapperAttrs">
     <select
+      :aria-label="label"
       v-bind="controlAttrs"
       :value="modelValue"
-      :aria-label="label"
       @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
       :class="['w-full appearance-none bg-zinc-800 border border-zinc-500 rounded-lg focus:outline-none focus-visible:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-500/40 transition disabled:cursor-not-allowed disabled:opacity-50', sizes[size]]"
     >
@@ -14,6 +14,7 @@
 </template>
 
 <script setup lang="ts">
+// label is bound before the attrs: after them, an unset label removed the aria-label a consumer passed (t6938).
 // label renders as aria-label only — for selects with no visible <label> next to them (filter bars) (t2108).
 // size sm = compact inline (tight rows); geometry only, the surface/border stay the layer standard.
 // Fallthrough attrs: class/style (layout) stay on the wrapper div; everything else (disabled, name, id,

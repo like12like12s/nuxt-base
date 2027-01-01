@@ -132,6 +132,27 @@ test('Tooltip escapes an overflow:hidden pane; a disabled Select is really disab
   expect(errors).toEqual([])
 })
 
+test('Tooltip: a tap on a touch screen leaves no bubble, a mouse and the keyboard show it (t6938)', { tag: ['@smoke'] }, async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const page = await ctx.newPage()
+  await page.goto('/')
+  const button = page.getByTestId('clip-action')
+  const tip = page.getByRole('tooltip')
+  await button.tap()
+  await page.waitForTimeout(200)
+  await expect(tip).toHaveCount(0)
+  await button.hover()
+  await expect(tip).toHaveText('Delete clip')
+  await page.mouse.move(0, 0)
+  await button.evaluate((el) => (el as HTMLElement).blur())
+  await page.keyboard.press('Shift')
+  await button.focus()
+  await expect(tip).toHaveText('Delete clip')
+  await button.tap()
+  await expect(tip).toHaveCount(0)
+  await ctx.close()
+})
+
 test('Dropdown menu, HelpPopover panel and UiHint bubble escape an overflow:hidden pane; a disabled Slider is really disabled (t3424)', { tag: ['@smoke'] }, async ({ page }) => {
   const errors = watchErrors(page)
   await page.goto('/')

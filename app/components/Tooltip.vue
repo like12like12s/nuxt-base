@@ -1,8 +1,22 @@
+<script lang="ts">
+// Was the last input a touch? A tap also sends mouseenter and focus, and nothing ends either until the next tap
+// elsewhere, so the bubble would stay on the page. Kept per document, not per tooltip: a dialog that closes after a
+// tap gives the focus back to the button that opened it. One pair of listeners for all tooltips, added by the first.
+let touched = false
+let tracking = false
+function trackInput() {
+  if (tracking) return
+  tracking = true
+  document.addEventListener('pointerdown', (e) => { touched = e.pointerType === 'touch' }, { capture: true, passive: true })
+  document.addEventListener('keydown', () => { touched = false }, { capture: true, passive: true })
+}
+</script>
+
 <script setup lang="ts">
 // explicit vue imports: mirrored to ~/.dev-mem/templates/components for plain-Vite consumers without auto-imports (t2511).
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 // Tooltip — visible label for icon-only controls: shows on hover AND keyboard focus,
-// unlike native title= which covers neither touch nor focus.
+// unlike native title= which does not cover focus. Not after a touch: see `touched`.
 // The trigger should carry the same text as aria-label (IconButton wires both).
 // Rule t1308: every icon-only button/link needs a tooltip + aria-label.
 //
@@ -82,15 +96,25 @@ async function update() {
   position()
 }
 
-function onEnter() { hovered.value = true; update() }
+// comes before mouseenter; a mouse used right after a tap on the same control sends only this one
+function onPointerEnter(e: PointerEvent) { touched = e.pointerType === 'touch'; onEnter() }
+// a bubble that a mouse or the keyboard opened ends with the tap
+function onPointerDown(e: PointerEvent) {
+  if (e.pointerType !== 'touch' || !(hovered.value || focused.value)) return
+  hovered.value = false
+  focused.value = false
+  update()
+}
+function onEnter() { if (touched) return; hovered.value = true; update() }
 function onLeave() { hovered.value = false; update() }
-function onFocusIn() { focused.value = true; update() }
+function onFocusIn() { if (touched) return; focused.value = true; update() }
 function onFocusOut(e: FocusEvent) {
   if (root.value?.contains(e.relatedTarget as Node | null)) return // focus moved within the trigger
   focused.value = false
   update()
 }
 
+onMounted(trackInput)
 onBeforeUnmount(() => {
   hovered.value = false
   focused.value = false
@@ -101,7 +125,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <span ref="root" class="relative inline-flex" @mouseenter="onEnter" @mouseleave="onLeave" @focusin="onFocusIn" @focusout="onFocusOut">
+  <span ref="root" class="relative inline-flex" @pointerenter="onPointerEnter" @pointerdown="onPointerDown" @mouseenter="onEnter" @mouseleave="onLeave" @focusin="onFocusIn" @focusout="onFocusOut">
     <slot />
     <Teleport to="body">
       <span

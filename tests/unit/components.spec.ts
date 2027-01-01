@@ -175,6 +175,15 @@ describe('labels follow the app language', () => {
   })
 })
 
+describe('Select: accessible name (t6938)', () => {
+  it('keeps an aria-label passed as an attribute; label sets it too', async () => {
+    const a = await mountSuspended(Select, { props: { modelValue: 'a' }, attrs: { 'aria-label': 'Sort' } })
+    expect(a.find('select').attributes('aria-label')).toBe('Sort')
+    const b = await mountSuspended(Select, { props: { modelValue: 'a', label: 'Sort' } })
+    expect(b.find('select').attributes('aria-label')).toBe('Sort')
+  })
+})
+
 describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-label)', () => {
   // the bubble is teleported to <body> and exists only while shown (t2546) — query the document, not the wrapper
   const bubble = () => document.body.querySelector<HTMLElement>('[role="tooltip"]')
@@ -207,6 +216,29 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     expect(bubble()?.textContent?.trim()).toBe('คัดลอก')
     await w.find('button').trigger('focusout')
     expect(bubble()).toBeNull()
+    w.unmount()
+  })
+
+  it('Tooltip: a touch tap shows no bubble, also when the focus comes back later; mouse and keyboard still do (t6938)', async () => {
+    const w = await mountSuspended(Tooltip, { props: { label: 'ลบ' }, slots: { default: () => h('button', { type: 'button' }, '×') }, attachTo: document.body })
+    const btn = w.find('button')
+    const pointer = (el: Element, type: string, pointerType: string) => el.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: type === 'pointerdown' }))
+    const tap = async () => {
+      pointer(w.element, 'pointerenter', 'touch'); pointer(btn.element, 'pointerdown', 'touch')
+      await w.trigger('mouseenter'); await btn.trigger('focusin')
+    }
+    await tap()
+    expect(bubble()).toBeNull()
+    await btn.trigger('focusout'); await btn.trigger('focusin') // a dialog opened by the tap closes
+    expect(bubble()).toBeNull()
+    await btn.trigger('focusout')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' })); await btn.trigger('focusin')
+    expect(bubble()).not.toBeNull()
+    await tap() // a tap ends the one the keyboard opened
+    expect(bubble()).toBeNull()
+    await w.trigger('mouseleave')
+    pointer(w.element, 'pointerenter', 'mouse'); await w.trigger('mouseenter')
+    expect(bubble()).not.toBeNull()
     w.unmount()
   })
 
