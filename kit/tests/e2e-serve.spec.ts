@@ -58,13 +58,16 @@ describe('e2e-serve', () => {
   })
 
   it('stops only the server when a script pipes into it: the script goes on', async () => {
-    const p = spawn('bash', ['-c', `( sleep 1 ) | "$0" "$1" sh -c 'echo "server $$"; sleep 60; true'; echo "script goes on"`, process.execPath, SERVE], { detached: true })
+    const p = spawn('bash', ['-c', `cat | "$0" "$1" sh -c 'echo "server $$"; sleep 60; true'; echo "script goes on"`, process.execPath, SERVE], { detached: true })
+    const exited = once(p, 'exit')
     let out = ''
     p.stdout.on('data', (d) => { out += d })
     const pid = await serverPid(p)
-    expect(await once(p, 'exit')).toEqual([0, null])
-    expect(out).toContain('script goes on')
-    expect(alive(pid)).toBe(false)
+    p.stdin.end() // ends the pipe only now: on a timer, a slow start could miss the pid or the exit
+    expect(await exited).toEqual([0, null])
+    // 'exit' comes before the last output is read, and a killed server keeps its pid until init has reaped it.
+    await until('the script goes on', () => out.includes('script goes on'))
+    await until(`server ${pid} gone`, () => !alive(pid))
   })
 
   it('started by hand (stdin is not a pipe) the server keeps running', async () => {

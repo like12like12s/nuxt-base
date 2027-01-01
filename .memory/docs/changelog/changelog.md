@@ -4,6 +4,12 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6830 — e2e-serve.spec: 'stops only the server' no longer fails by chance
+- The test read `alive(pid)` and the script's output right at the `exit` event. A killed server keeps its pid until init has reaped it, and `exit` can come before the last output is read.
+- Measured at host load ~32, 150 runs: pid still there 3 times (gone within 149 ms), output missing once. The server was always stopped: a test race, not an `e2e-serve.mjs` bug. Both checks now wait with `until()`.
+- Third race (fresh review): the pipe ended on a fixed `sleep 1`, so on a slow start `exit` could fire before the test listened (missed 3 of 3 with the event loop blocked for 1.5 s). The test now listens from the start and ends the pipe itself once it has the pid.
+- Sweep: no other spec in the repo checks a process that way.
+
 ### t6793 — kit generator: input and version guards (t6784 review, findings 1-7, all confirmed)
 - `add resource users | audit | service-tokens` is refused (`reserved_name`): the kit's 0001_base owns those tables. A test holds the list to the migration.
 - `check` and `add` stop with `kit_older` (exit 4) on a project at a newer kit, as `update` did. `check` used to call the newer files `outdated`. `add` in a project at an older kit goes on; the first `next` line says to run `update`. The text of `check` names the project's kit when it differs.
