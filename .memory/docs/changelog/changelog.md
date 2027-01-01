@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6938 — release v0.5.33: no tooltip after a tap, Select keeps a passed aria-label
+- Tooltip: a tap sends mouseenter and focus like a mouse and a keyboard do, and nothing ends them until the next tap elsewhere, so the label stayed on screen. It now follows the last kind of input: touch shows no bubble and ends an open one; mouse hover and keyboard focus show it as before, also on a device that has both.
+- Select: `:aria-label="label"` came after the passed attributes, so an unset `label` removed an `aria-label` from the consumer. Sweep: IconButton and Slider always have a label of their own, so the order does not matter there.
+- Tests: 2 unit, 1 e2e smoke (touch context). Existing apps: no by-hand step.
+
 ### t6830 — release v0.5.32: generator input and version guards
 - Kit: t6793 (reserved table names, `kit_older`, `overwritten[]`, port pair, layer-only bump, `singular()`), so `ai scaffold` uses them. Gate only: t6595. No layer change.
 - Existing apps: no by-hand step, so no kit/UPGRADING.md section; `scaffold update` replaces one locked file, `kit-version.ts`. Not bumped here.
