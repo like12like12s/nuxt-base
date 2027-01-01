@@ -7,9 +7,9 @@ function watchErrors(page: Page) {
   return errors
 }
 
-/** WCAG contrast of an element's text on the nearest background behind it (opaque colours only). Painted on a canvas because Tailwind colours compute to oklch(). */
-function textContrast(el: Locator) {
-  return el.evaluate((node) => {
+/** WCAG contrast of an element's text, or of its inset ring, on the nearest background behind it (opaque colours only). Painted on a canvas because Tailwind colours compute to oklch(). */
+function contrast(el: Locator, of: 'text' | 'ring' = 'text') {
+  return el.evaluate((node, of) => {
     const ctx = document.createElement('canvas').getContext('2d')!
     const luminance = (color: string) => {
       ctx.fillStyle = color
@@ -20,12 +20,16 @@ function textContrast(el: Locator) {
       }) as [number, number, number]
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
-    let behind: Element = node
+    // the ring is the element's edge: what it has to stand out from is the surface outside
+    let behind: Element = of === 'ring' ? node.parentElement! : node
     while (behind !== document.body && getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)') behind = behind.parentElement!
     const bg = luminance(getComputedStyle(behind).backgroundColor)
-    const fg = luminance(getComputedStyle(node).color)
+    const style = getComputedStyle(node)
+    const color = of === 'ring' ? style.boxShadow.match(/(\w+\([^)]*\)) 0px 0px 0px 1px inset/)?.[1] : style.color
+    if (!color) return 0
+    const fg = luminance(color)
     return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
-  })
+  }, of)
 }
 
 test('layer renders: tokens, components, async patterns, head defaults, no JS errors', { tag: ['@smoke'] }, async ({ page }) => {
@@ -46,10 +50,10 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   expect(body).not.toBe('rgb(255, 255, 255)')
 
   // apps write small text in text-faint, so the token itself has to pass WCAG 1.4.3 (t5347)
-  expect(await textContrast(page.getByRole('heading', { name: 'Tokens' })), 'text-faint').toBeGreaterThanOrEqual(4.5)
+  expect(await contrast(page.getByRole('heading', { name: 'Tokens' })), 'text-faint').toBeGreaterThanOrEqual(4.5)
   // error messages in apps are small text-danger on any of the three surfaces; bg-danger stays the dark fill (t5490)
   for (const text of ['on bg', 'on surface', 'on surface-2']) {
-    expect(await textContrast(page.getByTestId('danger-text').getByText(text, { exact: true })), `text-danger ${text}`).toBeGreaterThanOrEqual(4.5)
+    expect(await contrast(page.getByTestId('danger-text').getByText(text, { exact: true })), `text-danger ${text}`).toBeGreaterThanOrEqual(4.5)
   }
   // three different surfaces, else a missing bg-surface would measure the page background three times
   const surfaces = await page.getByTestId('danger-text').locator('p').evaluateAll(els => els.map(el => getComputedStyle(el).backgroundColor))
@@ -79,7 +83,7 @@ test('layer renders: tokens, components, async patterns, head defaults, no JS er
   await expect(page.getByTestId('async')).toContainText('ยังไม่มีรายการ')
   // WCAG 1.4.3: every line of the empty state is small text, >= 4.5:1; it sits straight on the page background here (t5109)
   for (const text of ['ยังไม่มีรายการ', 'เริ่มด้วยการเพิ่มรายการแรก', 'กด N เพื่อเพิ่มรายการ']) {
-    expect(await textContrast(page.getByTestId('async').getByText(text, { exact: true })), text).toBeGreaterThanOrEqual(4.5)
+    expect(await contrast(page.getByTestId('async').getByText(text, { exact: true })), text).toBeGreaterThanOrEqual(4.5)
   }
 
   // t3729: the cards' skeleton is the real component with placeholder rows - nothing below moves when the data lands
@@ -153,6 +157,15 @@ test('Tooltip: a tap on a touch screen leaves no bubble, a mouse and the keyboar
   await ctx.close()
 })
 
+test('Toggle: the edge of an off switch stands out from the page (t6943)', { tag: ['@smoke'] }, async ({ page }) => {
+  await page.goto('/')
+  const toggle = page.getByRole('switch').first()
+  if (await toggle.getAttribute('aria-checked') === 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  // the colour change is animated
+  await expect.poll(() => contrast(toggle, 'ring')).toBeGreaterThanOrEqual(3)
+})
+
 test('Dropdown menu, HelpPopover panel and UiHint bubble escape an overflow:hidden pane; a disabled Slider is really disabled (t3424)', { tag: ['@smoke'] }, async ({ page }) => {
   const errors = watchErrors(page)
   await page.goto('/')
@@ -193,7 +206,7 @@ test('error page from the layer renders for unknown routes', { tag: ['@smoke'] }
   await expect(page.getByRole('heading', { name: 'ไม่พบหน้านี้' })).toBeVisible()
   await expect(page.getByText('404')).toBeVisible()
   // large text: >= 3:1 (WCAG 1.4.3)
-  expect(await textContrast(page.getByText('404', { exact: true }))).toBeGreaterThanOrEqual(3)
+  expect(await contrast(page.getByText('404', { exact: true }))).toBeGreaterThanOrEqual(3)
   await page.getByRole('button', { name: 'กลับหน้าแรก' }).click()
   await expect(page.getByTestId('title')).toBeVisible()
   expect(errors.filter((e) => !e.includes('404') && !e.includes('NUXT_E1005'))).toEqual([])
