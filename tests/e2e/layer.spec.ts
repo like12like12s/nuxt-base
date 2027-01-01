@@ -157,13 +157,17 @@ test('Tooltip: a tap on a touch screen leaves no bubble, a mouse and the keyboar
   await ctx.close()
 })
 
-test('Toggle: the edge of an off switch stands out from the page (t6943)', { tag: ['@smoke'] }, async ({ page }) => {
+test('Toggle: the edge of an off switch stands out from every surface (t6943)', { tag: ['@smoke'] }, async ({ page }) => {
   await page.goto('/')
   const toggle = page.getByRole('switch').first()
   if (await toggle.getAttribute('aria-checked') === 'true') await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
-  // the colour change is animated
-  await expect.poll(() => contrast(toggle, 'ring')).toBeGreaterThanOrEqual(3)
+  for (const surface of ['on bg', 'on surface', 'on surface-2']) {
+    const place = await page.getByTestId('danger-text').getByText(surface, { exact: true }).elementHandle()
+    await toggle.evaluate((el, place) => place!.append(el), place)
+    // polled: the colour change is animated
+    await expect.poll(() => contrast(toggle, 'ring'), surface).toBeGreaterThanOrEqual(3)
+  }
 })
 
 test('Dropdown menu, HelpPopover panel and UiHint bubble escape an overflow:hidden pane; a disabled Slider is really disabled (t3424)', { tag: ['@smoke'] }, async ({ page }) => {

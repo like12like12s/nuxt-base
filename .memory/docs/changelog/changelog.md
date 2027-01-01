@@ -4,6 +4,10 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6943 — release v0.5.34: an off Toggle has a visible edge
+- Its fill (zinc-700) was 1.8:1 against the page; WCAG 1.4.11 asks 3:1 for the edge of a control. Off now has an inset zinc-500 ring: 4.1:1 on the page background, just over 3:1 on zinc-800. An inset ring, not a border: the size, the knob and an app's own `::after` hit area stay as they were, and it combines with a focus ring.
+- Test: 1 e2e smoke, on all three surfaces. Existing apps: no by-hand step. Copies of the mirror in Tailwind 3 apps need the edge by hand (`inset-ring` is v4 only): noted in the mirror's README.
+
 ### t6938 — release v0.5.33: no tooltip after a tap, Select keeps a passed aria-label
 - Tooltip: a tap sends mouseenter and focus like a mouse and a keyboard do, and nothing ends them until the next tap elsewhere, so the label stayed on screen. It now follows the last kind of input: touch shows no bubble and ends an open one; mouse hover and keyboard focus show it as before, also on a device that has both.
 - Select: `:aria-label="label"` came after the passed attributes, so an unset `label` removed an `aria-label` from the consumer. Sweep: IconButton and Slider always have a label of their own, so the order does not matter there.
