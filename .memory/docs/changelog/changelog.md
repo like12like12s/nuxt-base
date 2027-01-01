@@ -4,6 +4,10 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t6830 — release v0.5.32: generator input and version guards
+- Kit: t6793 (reserved table names, `kit_older`, `overwritten[]`, port pair, layer-only bump, `singular()`), so `ai scaffold` uses them. Gate only: t6595. No layer change.
+- Existing apps: no by-hand step, so no kit/UPGRADING.md section; `scaffold update` replaces one locked file, `kit-version.ts`. Not bumped here.
+
 ### t6830 — e2e-serve.spec: 'stops only the server' no longer fails by chance
 - The test read `alive(pid)` and the script's output right at the `exit` event. A killed server keeps its pid until init has reaped it, and `exit` can come before the last output is read.
 - Measured at host load ~32, 150 runs: pid still there 3 times (gone within 149 ms), output missing once. The server was always stopped: a test race, not an `e2e-serve.mjs` bug. Both checks now wait with `until()`.
