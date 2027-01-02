@@ -18,6 +18,14 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
+## 0.5.34 -> next
+
+- `app/app.vue` of a UI app (`ui/app/app.vue` in a fullstack project) (t7001): write `<Toast :message="toast.message" :action="toast.action" />`,
+  else a toast with an Undo button shows without the button. Keep it mounted (no `v-if`, no `:key`), and remove your own hidden
+  `role="status"` copy of the message if you have one, or it is read out twice.
+- Components that use `Modal` / `ConfirmModal` (t7001): they now focus their first control on open, keep Tab inside and return the focus. Remove
+  your own code for that. To start on another control, give it `autofocus`.
+
 ## 0.5.30 -> 0.5.31
 
 - `package.json` of the UI (`ui/package.json` in a fullstack app) (t6546): in `overrides`, change `js-beautify`'s `glob`

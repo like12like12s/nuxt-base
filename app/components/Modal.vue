@@ -1,30 +1,27 @@
 <script setup lang="ts">
-// Dialog shell — shared template (zinc palette since t393). 2026-10-16 t220: Esc closes, scrolls when tall, aria, `wide` like components-react/modal.tsx.
-// explicit vue imports: mirrored to ~/.dev-mem/templates/components for plain-Vite consumers without auto-imports (t2510).
-import { onMounted, onUnmounted } from 'vue'
+// Dialog shell — shared template (zinc palette since t393): Esc closes, scrolls when tall, aria, `wide` like components-react/modal.tsx.
+// Focus: the [autofocus] control or the first one on open, Tab stays inside, back to the opener on close (FocusTrap).
+// explicit sibling import for plain-Vite consumers of the template mirror (t2510).
+import FocusTrap from './FocusTrap.vue'
 
-const props = withDefaults(defineProps<{ modelValue: boolean; wide?: boolean; label?: string }>(), { wide: false })
+withDefaults(defineProps<{ modelValue: boolean; wide?: boolean; label?: string }>(), { wide: false })
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
 function close() { emit('update:modelValue', false) }
-function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && props.modelValue) close() }
-onMounted(() => document.addEventListener('keydown', onKey))
-onUnmounted(() => document.removeEventListener('keydown', onKey))
 </script>
 
 <template>
   <Teleport to="body">
     <div v-if="modelValue" class="fixed inset-0 z-50 flex items-center justify-center">
       <div class="absolute inset-0 bg-black/60" @click="close" />
-      <div
-        role="dialog"
-        aria-modal="true"
+      <FocusTrap
         :aria-label="label"
         class="relative bg-zinc-900 border border-zinc-800 rounded-xl p-6 w-full mx-4 max-h-[85vh] overflow-y-auto shadow-xl"
         :class="wide ? 'max-w-2xl' : 'max-w-md'"
+        @escape="close"
       >
         <slot :close="close" />
-      </div>
+      </FocusTrap>
     </div>
   </Teleport>
 </template>

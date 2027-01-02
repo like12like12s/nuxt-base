@@ -204,6 +204,77 @@ test('Dropdown menu, HelpPopover panel and UiHint bubble escape an overflow:hidd
   expect(errors).toEqual([])
 })
 
+test('dialogs: focus goes in, Tab stays in, Esc closes the newest only, focus comes back (t7001)', { tag: ['@smoke'] }, async ({ page }) => {
+  await page.goto('/')
+  const opener = page.getByRole('button', { name: 'Open drawer' })
+  await opener.focus()
+  await page.keyboard.press('Enter')
+  const drawer = page.getByRole('dialog', { name: 'Edit' })
+  await expect(drawer.getByRole('button', { name: 'Close' })).toBeFocused()
+  const note = drawer.getByRole('textbox')
+  await note.focus()
+
+  // the Esc that makes the drawer ask must not answer the question as well
+  await page.keyboard.press('Escape')
+  const ask = page.getByRole('dialog', { name: 'Discard the note?' })
+  const keep = ask.getByRole('button', { name: 'Keep' })
+  const discard = ask.getByRole('button', { name: 'Discard' })
+  await expect(keep).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(discard).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(keep).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(discard).toBeFocused()
+
+  // Esc on the question leaves the drawer open, with the focus back where it was
+  await page.keyboard.press('Escape')
+  await expect(ask).toBeHidden()
+  await expect(drawer).toBeVisible()
+  await expect(note).toBeFocused()
+
+  // both close at once: back to the button that opened the first
+  await page.keyboard.press('Escape')
+  await discard.click()
+  await expect(drawer).toBeHidden()
+  await expect(opener).toBeFocused()
+
+  // nothing to focus inside: the dialog itself has it and Tab does not reach the page behind
+  await page.getByRole('button', { name: 'Open modal' }).click()
+  const plain = page.getByRole('dialog', { name: 'Demo' })
+  await expect(plain).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(plain).toBeFocused()
+})
+
+test('Toast: the live region is there before any message; its action works, stays while focused and moves nothing (t7001)', { tag: ['@smoke'] }, async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/')
+  const region = page.locator('body > [role="status"][aria-live="polite"]')
+  await expect(region).toHaveCount(1)
+  await expect(region).toHaveText('')
+  const move = page.getByRole('button', { name: 'Move card' })
+  const before = await move.boundingBox()
+  await move.click()
+  await expect(region).toContainText('Moved to Closed')
+  expect(await move.boundingBox()).toEqual(before)
+
+  const undo = region.getByRole('button', { name: 'Undo' })
+  await undo.focus()
+  await page.clock.runFor(60_000)
+  await expect(undo).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('card-place')).toHaveText('New')
+  await expect(region).toHaveText('')
+  await expect(move).toBeFocused()
+
+  await move.click()
+  await page.clock.runFor(7_000)
+  await expect(undo).toBeVisible()
+  await page.clock.runFor(2_000)
+  await expect(region).toHaveText('')
+})
+
 test('error page from the layer renders for unknown routes', { tag: ['@smoke'] }, async ({ page }) => {
   const errors = watchErrors(page)
   await page.goto('/does-not-exist')

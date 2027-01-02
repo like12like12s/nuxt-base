@@ -35,6 +35,12 @@
       <Field label="Name"><Input v-model="name" placeholder="type here" /></Field>
       <Btn variant="secondary" size="sm" @click="modal = true">Open modal</Btn>
       <Modal v-model="modal" label="Demo"><p class="text-sm">Hello from the layer's Modal.</p></Modal>
+      <Btn variant="secondary" size="sm" @click="drawer = true">Open drawer</Btn>
+      <!-- a question on top of a drawer: Esc and Tab belong to the newest dialog only (t7001) -->
+      <Drawer :model-value="drawer" label="Edit" @update:model-value="ask = true"><Field label="Note"><Input v-model="name" /></Field></Drawer>
+      <ConfirmModal v-model="ask" title="Discard the note?" confirm-label="Discard" cancel-label="Keep" danger @confirm="ask = drawer = false" />
+      <Btn variant="secondary" size="sm" @click="moveCard">Move card</Btn>
+      <span class="text-sm" data-test="card-place">{{ place }}</span>
     </section>
 
     <section class="space-y-3">
@@ -84,6 +90,13 @@ const auth = useAuth()
 const on = ref(true)
 const name = ref('')
 const modal = ref(false)
+const drawer = ref(false)
+const ask = ref(false)
+const place = ref('New')
+function moveCard() {
+  place.value = 'Closed'
+  toast.show('Moved to Closed', { action: { label: 'Undo', run: () => { place.value = 'New' } } })
+}
 const mode = ref('a')
 const gain = ref(0)
 const demo = ref<'loading' | 'error' | 'empty' | 'data'>('data')

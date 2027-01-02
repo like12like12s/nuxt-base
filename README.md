@@ -54,7 +54,7 @@ declares `nuxt` as a peer from the next release on, until then reinstall without
   `@reference`s tailwindcss is dropped silently. A brand-new token name (new utility) needs a layer change, not app css
   (`tests/unit/theme-override.spec.ts`).
 - **Components** (auto-imported, no prefix): Avatar Badge Btn Card ConfirmModal Drawer Dropdown DropdownItem Field
-  HelpPopover IconButton Input Markdown Modal QuickChat SearchSpotlight Segmented Select Slider StatCard Table Tabs Toast
+  FocusTrap HelpPopover IconButton Input Markdown Modal QuickChat SearchSpotlight Segmented Select Slider StatCard Table Tabs Toast
   Toggle Tooltip UiHint (the former template set) + `LoadingState` `EmptyState` `ErrorState` `AsyncState`.
 - **Icon-only controls** (t1308): every icon-only button/link shows a tooltip on hover AND keyboard focus and carries a
   matching `aria-label` — native `title=` alone is not enough. Use `<IconButton label="…">` (label required → aria-label
@@ -62,6 +62,9 @@ declares `nuxt` as a peer from the next release on, until then reinstall without
   wrap any trigger in `<Tooltip label="…">`. A `<Dropdown>` custom `#trigger` skips the Tooltip wrapper, so it owns its
   own accessible name: visible text needs nothing, icon-only slot content must pass `label` (no `label` → no `aria-label`
   at all, the visible slot text is the name — WCAG 2.5.3).
+- **Dialogs** (t7001): `Modal`, `ConfirmModal` and `Drawer` take the focus when they open (the `[autofocus]` control, else the
+  first one), keep Tab inside and give the focus back on close. With several open, Esc and Tab belong to the newest. A
+  dialog of your own gets the same from `<FocusTrap v-if="open" @escape="…">` as its box.
 - **Browser helpers** (auto-imported, `packages/web-shared`): on-screen keyboard inset, live safe areas, zoom lock,
   composer autosize + Enter rules, drafts that survive a reload, paste-to-attach. Plain Vite apps install the same code as
   a package: [packages/web-shared/README.md](packages/web-shared/README.md).
@@ -69,7 +72,10 @@ declares `nuxt` as a peer from the next release on, until then reinstall without
   flashes an empty state while pending. `EmptyState` = title + what to do + CTA slot. `ErrorState` = what failed + real
   message + retry. `app/error.vue` default error page.
 - **Composables**: `useSiteHead({ title, description, image })` (title + OG/Twitter from `app.config.nuxtBase.site`;
-  call it in `app.vue` — SPA mode needs client-side head). `useToast()` → `toast.show(msg)` + `<Toast :message="toast.message" />`.
+  call it in `app.vue` — SPA mode needs client-side head). `useToast()` → `toast.show(msg)`, or with a button
+  `toast.show(msg, { action: { label: 'Undo', run } })` (8 s, longer while pointed at or focused; `ms` overrides), +
+  `<Toast :message="toast.message" :action="toast.action" />` once in `app.vue`, without `v-if` or `:key`: it is the
+  live region screen readers listen to, so it must be there before the message.
 - **Language of the layer's own words**: `nuxtBase: { lang: 'th' | 'en' }` in `app/app.config.ts` (default `th`) —
   loading, empty, error title, retry, confirm / cancel, the error page and `<html lang>` follow it; override single
   entries with `nuxtBase.labels: { retry: '…' }`; read them yourself with `useLabels()`. One language per app.

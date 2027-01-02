@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen">
     <NuxtPage />
-    <Toast :message="toast.message" />
+    <Toast :message="toast.message" :action="toast.action" />
   </div>
 </template>
 
