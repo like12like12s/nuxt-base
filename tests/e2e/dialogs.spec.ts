@@ -47,6 +47,16 @@ test('opened from a menu item: focus returns to the menu button; from a dialog t
   await expect(page.getByRole('button', { name: 'Two steps' })).toBeFocused()
 })
 
+test('a question over a dialog whose opener is deleted by the answer: focus stays in the dialog below', async ({ page }) => {
+  await page.goto('/dialogs')
+  await page.getByRole('button', { name: 'Show rows' }).click()
+  await page.getByRole('button', { name: 'Delete the row' }).click()
+  await page.getByRole('button', { name: 'Yes' }).click()
+  await expect(page.getByRole('button', { name: 'Close rows' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Show rows' })).toBeFocused()
+})
+
 test('a player in a dialog is a Tab stop, and Tab comes back from it', async ({ page }) => {
   await page.goto('/dialogs')
   await page.getByRole('button', { name: 'Compare takes' }).click()
@@ -104,6 +114,15 @@ test('a toast with a button: held while pointed at or focused, never for good', 
   await expect(box).toContainText('Moved 3')
   await page.clock.runFor(60_000)
   await expect(undo).toBeFocused()
+
+  // a double click on Undo runs it once and throws nothing
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await undo.dblclick()
+  await expect(box).toHaveText('')
+  expect(errors).toEqual([])
+  await act.click()
+  await undo.focus()
 
   // replaced by one without a button: the focus goes back, and nothing is held afterwards
   await page.getByRole('button', { name: 'Plain toast' }).evaluate((el) => (el as HTMLElement).click())

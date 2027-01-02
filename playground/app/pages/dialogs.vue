@@ -7,6 +7,7 @@
       <Dropdown label="Row menu"><template #default="{ close }"><DropdownItem @click="close(); ask = true">Delete</DropdownItem></template></Dropdown>
       <Btn size="sm" @click="media = true">Compare takes</Btn>
       <Btn size="sm" @click="first = true">Two steps</Btn>
+      <Btn size="sm" @click="list = true">Show rows</Btn>
     </div>
     <div class="flex gap-2">
       <Btn size="sm" @click="toast.show('Plain', 1000)">Plain toast</Btn>
@@ -18,6 +19,11 @@
       <Btn size="sm" @click="search = true">Search</Btn>
       <audio controls data-test="take" />
     </Modal>
+    <Modal v-model="list" label="Rows">
+      <Btn size="sm" @click="list = false">Close rows</Btn>
+      <Btn v-if="row" size="sm" @click="askRow = true">Delete the row</Btn>
+    </Modal>
+    <ConfirmModal v-model="askRow" title="Delete the row?" confirm-label="Yes" cancel-label="No" @confirm="row = askRow = false" />
     <Modal v-model="first" label="Step one"><Btn @click="first = false; second = true">Next</Btn></Modal>
     <Modal v-model="second" label="Step two"><Btn @click="second = false">Done</Btn></Modal>
   </main>
@@ -29,6 +35,9 @@ const toast = useToast()
 const command = ref('')
 const ask = ref(false)
 const media = ref(false)
+const list = ref(false)
+const row = ref(true)
+const askRow = ref(false)
 const first = ref(false)
 const second = ref(false)
 const search = ref(false)

@@ -18,7 +18,7 @@ scaffold update --show api/src/app.ts | diff - api/src/app.ts   # what differs f
 scaffold update --show ui/tests/unit/auth-bridge.spec.ts > ui/tests/unit/auth-bridge.spec.ts   # a file you do not have yet
 ```
 
-## 0.5.34 -> next
+## 0.5.34 -> 0.5.35
 
 - `app/app.vue` of a UI app (`ui/app/app.vue` in a fullstack project) (t7001): write `<Toast :message="toast.message" :action="toast.action" />`,
   else a toast with an Undo button shows without the button. Keep it mounted (no `v-if`, no `:key`), and remove your own hidden

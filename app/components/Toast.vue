@@ -19,7 +19,7 @@
           <button
             v-if="action" type="button"
             class="-my-2 -mr-2 min-h-9 shrink-0 rounded-md px-2 font-medium text-emerald-400 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            @click="action.run()"
+            @click="action?.run()"
           >{{ action.label }}</button>
         </div>
       </Transition>

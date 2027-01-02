@@ -4,6 +4,14 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t7001 — release v0.5.35: dialogs take, keep and return focus; Toast is read out and can carry a button
+- New `FocusTrap.vue`, the box of `Modal` (so `ConfirmModal`) and `Drawer`: focuses the `[autofocus]` or first control, keeps Tab inside, gives the focus back to the opener (menu item: the menu button; a dialog that closed meanwhile: what opened that one). One key listener for all open dialogs: Esc and Tab belong to the newest. Before, one Esc reached every open dialog.
+- Both focus moves wait for the current event to end: done inside a keydown, the Enter that opens a question also pressed its first button.
+- `Toast`: the live region is always mounted. `toast.show(msg, { action: { label, run } })` adds a button; 8 s, held while pointed at or focused. `show(msg, ms)` as before. One timer for the shared message: with one per `useToast()` call, an older toast cleared a newer one of another component early.
+- `Tooltip`: focus shows it only when the keyboard was the last input, else the bubble stayed on after a clicked icon button got the focus back. `Dropdown`: closing with the focus on an item hands it to the trigger.
+- Found by a blind review in the browser (7 findings, and one of its second pass: never past a dialog that is still open); `tests/e2e/dialogs.spec.ts` replays them on the playground page `/dialogs`.
+- Existing apps: two notes in kit/UPGRADING.md. Plain Vite copies of `Modal` / `Drawer` need `FocusTrap.vue` next to them.
+
 ### t7120 — heavy-run helper: four drawing threads per WebKit, not one per core
 - the heavy-run helper (own copy and the kit's locked copy) sets `LP_NUM_THREADS=4` unless the caller did. WebKit drew with one thread per core (26), and several workers could reach the thread limit of their session: "Page crashed" in any test.
 - Not released here; apps get it with the next kit release and `scaffold update`.

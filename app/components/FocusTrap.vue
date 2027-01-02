@@ -1,7 +1,7 @@
 <script lang="ts">
 // The open dialogs, newest last. One key listener for all of them: with a listener each, one Esc reached every open
 // dialog, and a question opened by that Esc (Vue renders between two listeners of one event) was closed by it too.
-interface OpenDialog { box: () => HTMLElement | null; openers: HTMLElement[]; tab: (e: KeyboardEvent) => void; escape: () => void }
+interface OpenDialog { box: () => HTMLElement | null; openers: HTMLElement[]; take: () => void; tab: (e: KeyboardEvent) => void; escape: () => void }
 const open: OpenDialog[] = []
 // Of a dialog that is closing and has not given the focus back yet: one that opens in its place takes this over
 let returning: HTMLElement[] = []
@@ -95,20 +95,22 @@ function tab(e: KeyboardEvent) {
   next.focus()
 }
 
-const self: OpenDialog = { box: () => box.value, openers, tab, escape: () => emit('escape') }
+function take() {
+  const el = box.value
+  if (!el || el.contains(document.activeElement)) return
+  const list = controls()
+  // preventScroll: the first control of a long text may be far down
+  ;(list.find((c) => c.matches('[autofocus]')) ?? list[0] ?? el).focus({ preventScroll: true })
+}
+
+const self: OpenDialog = { box: () => box.value, openers, take, tab, escape: () => emit('escape') }
 // Both focus moves wait for the current event to end: moved during a keydown, the same Enter would press the button
 // that just got the focus (and answer the question, or open the dialog again)
 let taking: ReturnType<typeof setTimeout> | undefined
 onMounted(() => {
   if (!open.length) document.addEventListener('keydown', onKey)
   open.push(self)
-  taking = setTimeout(() => {
-    const el = box.value
-    if (!el || el.contains(document.activeElement) || open[open.length - 1] !== self) return
-    const list = controls()
-    // preventScroll: the first control of a long text may be far down
-    ;(list.find((c) => c.matches('[autofocus]')) ?? list[0] ?? el).focus({ preventScroll: true })
-  })
+  taking = setTimeout(() => { if (open[open.length - 1] === self) take() })
 })
 onBeforeUnmount(() => { returning = openers })
 onUnmounted(() => {
@@ -119,7 +121,12 @@ onUnmounted(() => {
     if (returning === openers) returning = []
     // Not when the app has already put the focus somewhere else
     const now = document.activeElement
-    if (!now || now === document.body) openers.find((o) => o.isConnected)?.focus({ preventScroll: true })
+    if (now && now !== document.body) return
+    // Another dialog still open: never past it to the page behind, also when the opener in it is gone (a deleted row)
+    const top = open[open.length - 1]
+    const opener = openers.find((o) => o.isConnected && (!top || top.box()?.contains(o)))
+    if (opener) opener.focus({ preventScroll: true })
+    else top?.take()
   })
 })
 </script>
