@@ -4,6 +4,10 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t7120 — heavy-run helper: four drawing threads per WebKit, not one per core
+- the heavy-run helper (own copy and the kit's locked copy) sets `LP_NUM_THREADS=4` unless the caller did. WebKit drew with one thread per core (26), and several workers could reach the thread limit of their session: "Page crashed" in any test.
+- Not released here; apps get it with the next kit release and `scaffold update`.
+
 ### t7092 — parity-shots reports colour shifts; what the earlier migrations really changed
 - Root cause: `diff` gave only pixelmatch at threshold 0.1, which lets a whole palette redraw through (amber-400 251,191,36 > 255,185,0 = 0%). It now also gives `exactPx` / `exactPct` (any channel differs), `maxDelta` and the commonest colour pairs, and its PNG marks every differing pixel. Parity proof = `same: true`: no pixel differs and the size is equal (fresh review: a page that only got wider passed). A page shot on the after side only is listed too. Comparison moved to `scripts/lib/parity-diff.mjs`; unit tests replay the amber and emerald shifts.
 - Replayed on the saved shots: dock 1.0-22.8% exact where it had said 0.6-3.4%; barndroid device pages 1.2% and 1.7% where it had said 0% (blue-600 37,99,235 > 21,93,252).

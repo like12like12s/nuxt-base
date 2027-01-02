@@ -40,9 +40,10 @@
  * heavy — the default is the safe side.
  *
  * Off the queue host (heavy-run not on PATH — machines the queue does not serve) the
- * import and globalSetup are no-ops: the run proceeds as it always did.
+ * import and globalSetup take no slot: the run proceeds as it always did. The one
+ * thing the import does on every path is limit the browsers' drawing threads.
  * HEAVY_RUN_HELD=1 (already inside heavy-run, e.g. gate:full -> test:e2e, or a
- * wrapped `heavy-run -- npx playwright test`) also no-ops — re-entrant.
+ * wrapped `heavy-run -- npx playwright test`) also takes no slot — re-entrant.
  *
  * Queue full: this process exits 75 — the suite has NOT run. Retry; never
  * report it as a pass or a fail (GATE.md).
@@ -91,6 +92,11 @@ export function heavyRunReporters() {
 }
 
 // --- import-time preparation (runs before the importing config builds its object) -----------
+// WebKit draws in software with one thread per core, twice per page. On a many-core host a few workers reach the
+// thread limit of their systemd scope, and a WebKit that gets no thread aborts: "Page crashed" / "has been closed"
+// in any test (t7120). Set on every path, queued or not: browsers inherit it. A value from the caller wins.
+// 4, not 1: on a host busy with other jobs one thread gets too few frames and animation tests time out.
+process.env.LP_NUM_THREADS ||= '4'
 const CAPS = { heavy: { HEAVY_RUN_WORKERS: 4, E2E_WORKERS: 4 }, light: { HEAVY_RUN_WORKERS: 2, E2E_WORKERS: 2 } }
 const where = spawnSync('bash', ['-c', 'command -v heavy-run'], { encoding: 'utf8' })
 const BIN = (where.stdout || '').trim()
