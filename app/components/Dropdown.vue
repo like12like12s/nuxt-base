@@ -67,6 +67,11 @@ watch(open, async (v) => {
   await nextTick()
   position()
 })
+// The items go away: hand the focus to the trigger. Sync: a dialog opened by the same click notes who has the focus
+// when it renders, which may be before this component does.
+watch(open, (v) => {
+  if (!v && menu.value?.contains(document.activeElement)) el.value?.querySelector('button')?.focus({ preventScroll: true })
+}, { flush: 'sync' })
 onBeforeUnmount(() => listen(false))
 </script>
 

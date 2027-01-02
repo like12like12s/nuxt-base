@@ -239,6 +239,7 @@ describe('Tooltip / IconButton (t1308: icon-only controls need a tooltip + aria-
     await w.trigger('mouseleave')
     pointer(w.element, 'pointerenter', 'mouse'); await w.trigger('mouseenter')
     expect(bubble()).not.toBeNull()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })) // the last input is kept per document: back to the keyboard
     w.unmount()
   })
 

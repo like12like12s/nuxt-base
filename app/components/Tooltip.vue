@@ -3,12 +3,15 @@
 // elsewhere, so the bubble would stay on the page. Kept per document, not per tooltip: a dialog that closes after a
 // tap gives the focus back to the button that opened it. One pair of listeners for all tooltips, added by the first.
 let touched = false
+// Any pointer, for focus: only the keyboard shows the bubble by focus (like :focus-visible). A closing dialog gives the
+// focus back to the clicked icon button, and nothing would end that bubble once the mouse has left.
+let pointed = false
 let tracking = false
 function trackInput() {
   if (tracking) return
   tracking = true
-  document.addEventListener('pointerdown', (e) => { touched = e.pointerType === 'touch' }, { capture: true, passive: true })
-  document.addEventListener('keydown', () => { touched = false }, { capture: true, passive: true })
+  document.addEventListener('pointerdown', (e) => { touched = e.pointerType === 'touch'; pointed = true }, { capture: true, passive: true })
+  document.addEventListener('keydown', () => { touched = pointed = false }, { capture: true, passive: true })
 }
 </script>
 
@@ -107,7 +110,7 @@ function onPointerDown(e: PointerEvent) {
 }
 function onEnter() { if (touched) return; hovered.value = true; update() }
 function onLeave() { hovered.value = false; update() }
-function onFocusIn() { if (touched) return; focused.value = true; update() }
+function onFocusIn() { if (pointed) return; focused.value = true; update() }
 function onFocusOut(e: FocusEvent) {
   if (root.value?.contains(e.relatedTarget as Node | null)) return // focus moved within the trigger
   focused.value = false
