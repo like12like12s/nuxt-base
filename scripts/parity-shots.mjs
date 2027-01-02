@@ -5,9 +5,12 @@
 // shoot: full-page PNG per route + JSON (status, title, height, JS errors). --rewrite reroutes API calls (e.g. a local
 //        build whose API base points at a host that is not running) so both sides read the same backend.
 //        --state = Playwright storageState JSON (cookies + localStorage) — a logged-in session, a dismissed tour.
-// diff : pixelmatch per file → % changed pixels + a diff PNG. Exit 0 always; read the table.
+// diff : per file, `same` = same size and not one pixel differs: the parity proof. Otherwise exactPx/exactPct (any channel
+//        differs at all), maxDelta (largest channel difference, 0-255), changedPct (pixelmatch, threshold 0.1: blind to
+//        colour shifts, never a proof) + a PNG of every differing pixel, and the commonest colour pairs (before > after).
+//        Exit 0 always; read the table.
 import { chromium } from '@playwright/test'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const [cmd, ...rest] = process.argv.slice(2)
@@ -42,22 +45,16 @@ if (cmd === 'shoot') {
   writeFileSync(join(out, 'shots.json'), JSON.stringify({ base, width, result, errors }, null, 1))
   console.log(JSON.stringify({ result, errors }, null, 1))
 } else if (cmd === 'diff') {
-  const { default: pixelmatch } = await import('pixelmatch'); const { PNG } = await import('pngjs')
+  const { diffDirs } = await import('./lib/parity-diff.mjs'); const { PNG } = await import('pngjs')
   const [a, b, out] = rest
   mkdirSync(out, { recursive: true })
-  const rows = []
-  for (const f of readdirSync(a).filter((x) => x.endsWith('.png'))) {
-    let A, B
-    try { A = PNG.sync.read(readFileSync(join(a, f))); B = PNG.sync.read(readFileSync(join(b, f))) } catch { rows.push({ file: f, note: 'missing on one side' }); continue }
-    const w = Math.min(A.width, B.width), h = Math.min(A.height, B.height)
-    const crop = (p) => { const o = new PNG({ width: w, height: h }); PNG.bitblt(p, o, 0, 0, w, h, 0, 0); return o }
-    const d = new PNG({ width: w, height: h })
-    const n = pixelmatch(crop(A).data, crop(B).data, d.data, w, h, { threshold: 0.1 })
-    writeFileSync(join(out, f), PNG.sync.write(d))
-    rows.push({ file: f, before: `${A.width}x${A.height}`, after: `${B.width}x${B.height}`, heightDelta: B.height - A.height, changedPct: +(100 * n / (w * h)).toFixed(3) })
-  }
+  const rows = diffDirs(a, b).map(({ row, topPairs, image }) => {
+    if (image) writeFileSync(join(out, row.file), PNG.sync.write(image))
+    return { ...row, topPairs }
+  })
   writeFileSync(join(out, 'diff.json'), JSON.stringify(rows, null, 1))
-  console.table(rows)
+  console.table(rows.map(({ topPairs: _, ...row }) => row))
+  for (const { file, topPairs } of rows) if (topPairs?.length) console.log(`${file}\n${topPairs.map(({ pair, px }) => `  ${pair}  ${px} px`).join('\n')}`)
 } else {
   console.error('usage: parity-shots.mjs shoot <baseURL> <outDir> <route...> [--rewrite from=to] [--width N] | diff <before> <after> <out>'); process.exit(2)
 }

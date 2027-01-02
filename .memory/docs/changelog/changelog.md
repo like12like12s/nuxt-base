@@ -4,6 +4,11 @@ description: Change history of nuxt-base (newest first)
 ---
 # nuxt-base — Changelog
 
+### t7092 — parity-shots reports colour shifts; what the earlier migrations really changed
+- Root cause: `diff` gave only pixelmatch at threshold 0.1, which lets a whole palette redraw through (amber-400 251,191,36 > 255,185,0 = 0%). It now also gives `exactPx` / `exactPct` (any channel differs), `maxDelta` and the commonest colour pairs, and its PNG marks every differing pixel. Parity proof = `same: true`: no pixel differs and the size is equal (fresh review: a page that only got wider passed). A page shot on the after side only is listed too. Comparison moved to `scripts/lib/parity-diff.mjs`; unit tests replay the amber and emerald shifts.
+- Replayed on the saved shots: dock 1.0-22.8% exact where it had said 0.6-3.4%; barndroid device pages 1.2% and 1.7% where it had said 0% (blue-600 37,99,235 > 21,93,252).
+- Sweep by source (shades used, Tailwind 3 value against Tailwind 4 in sRGB): every app moved from Tailwind 3 without a pinned palette has the shift: agent-monitor, barndroid, codelore, dcasim, defect-clear, dock, gitrev, health-dash, keeper, lens, md-converter, metool, mymeals, notifer, orbit, pagewatch, pulse. Zinc moved by at most 2 of 255, so surfaces and text look the same; accents moved by 10 to 69 (green-400 69, sky-400 56, emerald-400 52, amber-400 36, red-400 13). home-panel pins the v3 values.
+
 ### t6943 — release v0.5.34: an off Toggle has a visible edge
 - Its fill (zinc-700) was 1.8:1 against the page; WCAG 1.4.11 asks 3:1 for the edge of a control. Off now has an inset zinc-500 ring: 4.1:1 on the page background, just over 3:1 on zinc-800. An inset ring, not a border: the size, the knob and an app's own `::after` hit area stay as they were, and it combines with a focus ring.
 - Test: 1 e2e smoke, on all three surfaces. Existing apps: no by-hand step. Copies of the mirror in Tailwind 3 apps need the edge by hand (`inset-ring` is v4 only): noted in the mirror's README.

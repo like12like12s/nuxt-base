@@ -102,7 +102,7 @@ npm run test:smoke   # build playground + @smoke e2e — the T1 pair with gate (
 npm run gate:full    # gate + playground build + all e2e — T2
 npm run gate:kit     # kit: scaffold every kind/preset into a temp dir -> install -> gate -> build -> run (through heavy-run)
 scripts/sync-templates.sh   # push component changes to ~/.dev-mem/templates/components (mirror for non-Nuxt Vue apps)
-node scripts/parity-shots.mjs shoot <url> <dir> / /page … && node scripts/parity-shots.mjs diff <before> <after> <out>   # migration proof
+node scripts/parity-shots.mjs shoot <url> <dir> / /page … && node scripts/parity-shots.mjs diff <before> <after> <out>   # migration proof = every page `same: true` (changedPct 0 alone hides colour shifts)
 git tag v0.x.y && git push --tags
 ```
 
